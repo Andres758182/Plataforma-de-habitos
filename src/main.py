@@ -1,15 +1,29 @@
 import os
 
-from app import connect
-
-session, client, db = connect()
+from connect import connect_cassandra, CASSANDRA_KEYSPACE, CASSANDRA_REPLICATION_FACTOR
+from Cassandra import modelCassandra
 
 BASE_URL = os.getenv("BASE_URL", "http://localhost:8000")
+
+
+def pedir_usuario():
+    print(f"\nUsuarios de ejemplo: {', '.join(modelCassandra.USUARIOS)}")
+    return input('Usuario: ').strip()
+
+
+def pedir_habito():
+    print(f"\nHábitos: {', '.join(h[0] for h in modelCassandra.HABITOS)}")
+    return input('Hábito: ').strip()
+
+
+def pedir_reto():
+    print(f"\nRetos: {', '.join(r[0] for r in modelCassandra.RETOS)}")
+    return input('Reto: ').strip()
 
 # ------------------------
 # MENU
 # ------------------------
-def menu():
+def menu(session):
     while True:
         print("\n--- MENU ---")
         print("1. Crear base de datos")
@@ -28,7 +42,8 @@ def menu():
             # Agregar aquí la lógica para crear la base de datos
         elif option == "2":
             print("Opción 2 seleccionada: Insertar datos")
-            # Agregar aquí la lógica para insertar datos
+            modelCassandra.bulk_insert(session)
+            print("Datos de Cassandra insertados")
         elif option == "3":
             while True:
                 print("\n--- Submenú de Estadísticas y Rendimiento General ---")
@@ -90,7 +105,7 @@ def menu():
         elif option == "5":
             while True:
                 print("\n--- Submenú de Historiales y Seguimiento de Actividad ---")
-                print("1. Consultar el historial de hábitos cumplidos de un usuario")
+                print("1. Consultar los retos cumplidos de un usuario en un año")
                 print("2. Ver las entradas recientes de un hábito específico en el último mes")
                 print("3. Consultar las rachas pasadas de un hábito específico")
                 print("4. Obtener las entradas diarias de un usuario filtradas por una fecha específica.")
@@ -100,20 +115,30 @@ def menu():
                 sub_option = input("Selecciona una opción del submenú: ")
 
                 if sub_option == "1":
-                    print("Sub-opción 1 seleccionada: Consultar el historial de hábitos cumplidos de un usuario")
-                    # Agregar aquí la lógica para consultar el historial de hábitos cumplidos de un usuario
+                    print("Sub-opción 1 seleccionada: Consultar los retos cumplidos de un usuario en un año")
+                    username = pedir_usuario()
+                    anio = int(input('Año (ejemplo: 2026): ').strip())
+                    modelCassandra.get_retos_cumplidos(session, username, anio)
                 elif sub_option == "2":
                     print("Sub-opción 2 seleccionada: Ver las entradas recientes de un hábito específico en el último mes")
-                    # Agregar aquí la lógica para ver las entradas recientes de un hábito específico en el último mes
+                    username = pedir_usuario()
+                    nombre_habito = pedir_habito()
+                    modelCassandra.get_entradas_habito_ultimo_mes(session, username, nombre_habito)
                 elif sub_option == "3":
                     print("Sub-opción 3 seleccionada: Consultar las rachas pasadas de un hábito específico")
-                    # Agregar aquí la lógica para consultar las rachas pasadas de un hábito específico
+                    username = pedir_usuario()
+                    nombre_habito = pedir_habito()
+                    modelCassandra.get_rachas_pasadas(session, username, nombre_habito)
                 elif sub_option == "4":
                     print("Sub-opción 4 seleccionada: Obtener las entradas diarias de un usuario filtradas por una fecha específica")
-                    # Agregar aquí la lógica para obtener las entradas diarias de un usuario filtradas por una fecha específica
+                    username = pedir_usuario()
+                    fecha = input('Fecha (ejemplo: 2026-11-20): ').strip()
+                    modelCassandra.get_entradas_por_fecha(session, username, fecha)
                 elif sub_option == "5":
                     print("Sub-opción 5 seleccionada: Consultar el progreso histórico y diario en un reto específico")
-                    # Agregar aquí la lógica para consultar el progreso histórico y diario en un reto específico
+                    username = pedir_usuario()
+                    nombre_reto = pedir_reto()
+                    modelCassandra.get_progreso_reto(session, username, nombre_reto)
                 elif sub_option == "6":
                     print("Saliendo del submenú de historiales y seguimiento de actividad...")
                     break
@@ -125,7 +150,7 @@ def menu():
                 print("2. Identificar los 3 hábitos con menor rendimiento o actividad del usuario en el último mes.")
                 print("3. Consultar los 5 retos de una categoría con mayor tasa de cumplimiento.")
                 print("4. Buscar retos relacionados con la categoría del último hábito iniciado.")
-                print("5. Explorar los retos disponibles por categoría no empezados en el último mes.")
+                print("5. Consultar los últimos 5 retos a los que se inscribió un usuario.")
                 print("6. Salir del submenú de exploración y análisis de datos.")
 
                 sub_option = input("Selecciona una opción del submenú: ")
@@ -143,8 +168,9 @@ def menu():
                     print("Sub-opción 4 seleccionada: Buscar retos relacionados con la categoría del último hábito iniciado.")
                     # Agregar aquí la lógica para buscar retos relacionados con la categoría del último hábito iniciado
                 elif sub_option == "5":
-                    print("Sub-opción 5 seleccionada: Explorar los retos disponibles por categoría no empezados en el último mes (ordenados por registros).")
-                    # Agregar aquí la lógica para explorar los retos disponibles por categoría no empezados en el último mes (ordenados por registros)
+                    print("Sub-opción 5 seleccionada: Consultar los últimos 5 retos a los que se inscribió un usuario.")
+                    username = pedir_usuario()
+                    modelCassandra.get_ultimas_inscripciones(session, username)
                 elif sub_option == "6":
                     print("Saliendo del submenú de exploración y análisis de datos...")
                     break
@@ -172,10 +198,12 @@ def menu():
                     # Agregar aquí la lógica para buscar retos de una categoría específica inscritos por usuarios de una ciudad dada
                 elif sub_option == "4":
                     print("Sub-opción 4 seleccionada: Ver los logros recientes ganados por un usuario en el último mes.")
-                    # Agregar aquí la lógica para ver los logros recientes ganados por un usuario en el último mes
+                    username = pedir_usuario()
+                    modelCassandra.get_logros_ultimo_mes(session, username)
                 elif sub_option == "5":
                     print("Sub-opción 5 seleccionada: Consultar el ranking de los top 5 usuarios en cumplir un reto específico (ordenados por tiempo de culminación).")
-                    # Agregar aquí la lógica para consultar el ranking de los top 5 usuarios en cumplir un reto específico (ordenados por tiempo de culminación)
+                    nombre_reto = pedir_reto()
+                    modelCassandra.get_ranking_reto(session, nombre_reto)
                 elif sub_option == "6":
                     print("Saliendo del submenú de ubicación, rankings y logros...")
                     break
@@ -188,9 +216,13 @@ def menu():
 # MAIN
 # ------------------------
 def main():
-    menu()
+    session = connect_cassandra()
+    modelCassandra.create_keyspace(session, CASSANDRA_KEYSPACE, CASSANDRA_REPLICATION_FACTOR)
+    session.set_keyspace(CASSANDRA_KEYSPACE)
+    modelCassandra.create_schema(session)
+
+    menu(session)
 
 
 if __name__ == "__main__":
     main()
-
