@@ -1,0 +1,61 @@
+_id,title,description,category_id,frequency_type,status,enrolled_date,last_checked_date,completed_date,goal
+h1,lavar dientes,Veces al día,c3,diario,activo,2026-10-18T07:03:00,2026-11-29T19:24:00,,3
+h2,dormir,Horas de sueño al día,c2,diario,activo,2026-09-17T09:12:00,2026-11-29T20:36:00,,8
+h3,agua,Vasos de agua al día,c2,diario,activo,2026-11-10T09:55:00,2026-11-29T21:13:00,,8
+h4,correr,Kilómetros corridos al día,c1,diario,cumplido,2026-09-07T08:45:00,2026-11-12T19:13:00,2026-11-12T19:13:00,5
+h5,pasos,Pasos caminados al día,c1,diario,activo,2026-08-15T07:08:00,2026-11-29T19:13:00,,10000
+h6,hacer la cama,Una vez al día,c3,diario,activo,2026-08-07T07:06:00,2026-11-29T20:00:00,,1
+h7,dormir,Horas de sueño al día,c2,diario,activo,2026-07-24T07:10:00,2026-11-29T18:05:00,,8
+h8,bañarse,Una vez al día,c3,diario,activo,2026-06-23T09:20:00,2026-11-29T14:44:00,,1
+h9,fruta,Porciones de fruta al día,c2,diario,activo,2026-10-19T07:48:00,2026-11-29T20:17:00,,3
+h10,correr,Kilómetros corridos al día,c1,diario,activo,2026-06-18T09:26:00,2026-11-29T19:56:00,,5
+h11,dormir,Horas de sueño al día,c2,diario,activo,2026-09-01T08:56:00,2026-11-29T19:47:00,,8
+h12,lavar dientes,Veces al día,c3,diario,activo,2026-10-31T09:54:00,2026-11-29T21:10:00,,3
+h13,pasos,Pasos caminados al día,c1,diario,cumplido,2026-07-23T07:50:00,2026-10-12T22:57:00,2026-10-12T22:57:00,10000
+h14,hacer la cama,Una vez al día,c3,diario,activo,2026-09-30T07:05:00,2026-11-29T22:49:00,,1
+h15,fruta,Porciones de fruta al día,c2,diario,cumplido,2026-08-26T07:38:00,2026-11-10T21:11:00,2026-11-10T21:11:00,3
+h16,fruta,Porciones de fruta al día,c2,diario,activo,2026-09-23T07:00:00,2026-11-29T21:26:00,,3
+h17,correr,Kilómetros corridos al día,c1,diario,activo,2026-09-27T07:48:00,2026-11-29T18:03:00,,5
+h18,agua,Vasos de agua al día,c2,diario,activo,2026-10-06T08:21:00,2026-11-29T18:57:00,,8
+h19,gimnasio,Minutos de gimnasio al día,c1,diario,activo,2026-11-13T09:58:00,2026-11-29T20:51:00,,60
+h20,dormir,Horas de sueño al día,c2,diario,activo,2026-06-27T09:59:00,2026-11-29T18:56:00,,8
+h21,pasos,Pasos caminados al día,c1,diario,activo,2026-06-22T08:50:00,2026-11-29T18:01:00,,10000
+h22,fruta,Porciones de fruta al día,c2,diario,activo,2026-11-10T07:49:00,2026-11-29T19:31:00,,3
+h23,correr,Kilómetros corridos al día,c1,diario,cumplido,2026-09-26T09:27:00,2026-11-06T20:47:00,2026-11-06T20:47:00,5
+h24,bañarse,Una vez al día,c3,diario,cumplido,2026-06-24T07:58:00,2026-08-02T16:44:00,2026-08-02T16:44:00,1
+h25,hacer la cama,Una vez al día,c3,diario,cumplido,2026-09-02T07:40:00,2026-11-19T09:24:00,2026-11-19T09:24:00,1
+h26,agua,Vasos de agua al día,c2,diario,activo,2026-10-25T09:36:00,2026-11-29T19:37:00,,8
+h27,hacer la cama,Una vez al día,c3,diario,activo,2026-11-01T09:24:00,2026-11-29T12:35:00,,1
+h28,lavar dientes,Veces al día,c3,diario,activo,2026-09-08T07:49:00,2026-11-29T20:53:00,,3
+h29,pasos,Pasos caminados al día,c1,diario,cumplido,2026-09-03T09:39:00,2026-10-17T22:45:00,2026-10-17T22:45:00,10000
+h30,fruta,Porciones de fruta al día,c2,diario,activo,2026-09-23T07:48:00,2026-11-29T20:00:00,,3
+h31,bañarse,Una vez al día,c3,diario,activo,2026-10-03T07:45:00,2026-11-29T15:27:00,,1
+h32,hacer la cama,Una vez al día,c3,diario,activo,2026-10-26T08:59:00,2026-11-29T13:02:00,,1
+h33,pasos,Pasos caminados al día,c1,diario,cumplido,2026-07-19T08:47:00,2026-11-09T21:44:00,2026-11-09T21:44:00,10000
+h34,agua,Vasos de agua al día,c2,diario,activo,2026-10-23T09:31:00,2026-11-29T22:40:00,,8
+h35,dormir,Horas de sueño al día,c2,diario,activo,2026-07-06T09:28:00,2026-11-29T18:51:00,,8
+h36,agua,Vasos de agua al día,c2,diario,activo,2026-11-08T07:44:00,2026-11-29T18:36:00,,8
+h37,dormir,Horas de sueño al día,c2,diario,activo,2026-06-11T09:14:00,2026-11-29T19:11:00,,8
+h38,correr,Kilómetros corridos al día,c1,diario,cumplido,2026-08-25T07:57:00,2026-11-24T18:12:00,2026-11-24T18:12:00,5
+h39,pasos,Pasos caminados al día,c1,diario,activo,2026-11-14T07:59:00,2026-11-29T22:49:00,,10000
+h40,gimnasio,Minutos de gimnasio al día,c1,diario,activo,2026-10-30T07:50:00,2026-11-29T19:55:00,,60
+h41,agua,Vasos de agua al día,c2,diario,cumplido,2026-08-04T09:40:00,2026-10-07T19:34:00,2026-10-07T19:34:00,8
+h42,fruta,Porciones de fruta al día,c2,diario,activo,2026-09-22T08:12:00,2026-11-29T21:56:00,,3
+h43,pasos,Pasos caminados al día,c1,diario,cumplido,2026-09-03T08:21:00,2026-11-13T20:03:00,2026-11-13T20:03:00,10000
+h44,dormir,Horas de sueño al día,c2,diario,activo,2026-08-28T09:29:00,2026-11-29T18:18:00,,8
+h45,gimnasio,Minutos de gimnasio al día,c1,diario,activo,2026-09-28T08:41:00,2026-11-29T22:20:00,,60
+h46,hacer la cama,Una vez al día,c3,diario,activo,2026-10-22T07:41:00,2026-11-29T08:17:00,,1
+h47,pasos,Pasos caminados al día,c1,diario,activo,2026-09-21T07:05:00,2026-11-29T21:03:00,,10000
+h48,dormir,Horas de sueño al día,c2,diario,activo,2026-09-21T07:02:00,2026-11-29T22:09:00,,8
+h49,agua,Vasos de agua al día,c2,diario,activo,2026-11-03T09:58:00,2026-11-29T22:23:00,,8
+h50,bañarse,Una vez al día,c3,diario,activo,2026-10-09T08:16:00,2026-11-29T22:03:00,,1
+h51,hacer la cama,Una vez al día,c3,diario,cumplido,2026-06-05T09:23:00,2026-07-17T16:17:00,2026-07-17T16:17:00,1
+h52,pasos,Pasos caminados al día,c1,diario,activo,2026-10-29T09:56:00,2026-11-29T21:41:00,,10000
+h53,fruta,Porciones de fruta al día,c2,diario,cumplido,2026-07-16T09:25:00,2026-10-31T19:45:00,2026-10-31T19:45:00,3
+h54,dormir,Horas de sueño al día,c2,diario,activo,2026-09-15T09:32:00,2026-11-29T21:20:00,,8
+h55,correr,Kilómetros corridos al día,c1,diario,activo,2026-06-11T08:51:00,2026-11-29T19:37:00,,5
+h56,correr,Kilómetros corridos al día,c1,diario,activo,2026-08-14T08:24:00,2026-11-29T22:03:00,,5
+h57,agua,Vasos de agua al día,c2,diario,cumplido,2026-06-11T08:38:00,2026-07-20T18:07:00,2026-07-20T18:07:00,8
+h58,pasos,Pasos caminados al día,c1,diario,cumplido,2026-09-30T09:21:00,2026-11-14T19:11:00,2026-11-14T19:11:00,10000
+h59,fruta,Porciones de fruta al día,c2,diario,activo,2026-06-12T08:21:00,2026-11-29T19:47:00,,3
+h60,lavar dientes,Veces al día,c3,diario,activo,2026-08-29T08:33:00,2026-11-29T22:00:00,,3

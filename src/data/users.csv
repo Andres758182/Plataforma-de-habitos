@@ -1,0 +1,13 @@
+_id,name,email,city,bio,current_streak,created_at,last_logs,habits_ids,challenge_ids,friends
+u1,andres,andres@correo.com,Guadalajara,Cuidando mi salud,16,2026-08-07T09:00:00,2026-11-29T21:13:00,h1;h2;h3;h4;h5,r4;r3;r2;r1,u3;u5;u6;u7;u9
+u2,sofia,sofia@correo.com,Zapopan,Quiero ser más constante,6,2026-05-31T09:00:00,2026-11-29T20:17:00,h6;h7;h8;h9;h10,r6;r4;r5;r2,u6;u7;u8;u12
+u3,luis,luis@correo.com,Guadalajara,Me gusta entrenar temprano,8,2026-07-20T09:00:00,2026-11-29T22:49:00,h11;h12;h13;h14;h15,r4;r1;r6;r5,u1;u9
+u4,caro,caro@correo.com,Monterrey,Un día a la vez,6,2026-06-21T09:00:00,2026-11-29T21:26:00,h16;h17;h18;h19;h20,r5;r2;r3;r4,u5;u11
+u5,diego,diego@correo.com,Zapopan,Cuidando mi salud,6,2026-06-03T09:00:00,2026-11-29T19:31:00,h21;h22;h23;h24;h25,r1;r5;r2;r6,u1;u4;u8
+u6,valeria,valeria@correo.com,CDMX,Buscando mejores hábitos,18,2026-08-19T09:00:00,2026-11-29T20:53:00,h26;h27;h28;h29;h30,r3;r6;r1;r5,u1;u2;u11
+u7,omara,omara@correo.com,Monterrey,Cuidando mi salud,18,2026-06-17T09:00:00,2026-11-29T22:40:00,h31;h32;h33;h34;h35,r6;r1;r3;r4,u1;u2;u10
+u8,santiago,santiago@correo.com,CDMX,Un día a la vez,19,2026-06-02T09:00:00,2026-11-29T22:49:00,h36;h37;h38;h39;h40,r3;r4;r2;r1,u2;u5
+u9,mariana,mariana@correo.com,Guadalajara,Siempre aprendiendo,7,2026-07-30T09:00:00,2026-11-29T22:20:00,h41;h42;h43;h44;h45,r3;r5;r1;r4,u1;u3
+u10,jorge,jorge@correo.com,Zapopan,Un día a la vez,38,2026-09-07T09:00:00,2026-11-29T22:23:00,h46;h47;h48;h49;h50,r6;r1;r4;r3,u7;u12
+u11,ana,ana@correo.com,Monterrey,Buscando mejores hábitos,25,2026-05-26T09:00:00,2026-11-29T21:41:00,h51;h52;h53;h54;h55,r6;r1;r5;r4;r2,u4;u6
+u12,pablo,pablo@correo.com,CDMX,Cuidando mi salud,8,2026-05-27T09:00:00,2026-11-29T22:03:00,h56;h57;h58;h59;h60,r2;r3;r1;r5,u2;u10

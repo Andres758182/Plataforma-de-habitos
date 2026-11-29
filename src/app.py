@@ -1,50 +1,70 @@
 #!/usr/bin/env python3
-import os
+import json
+from functools import partial
 
 import falcon.asgi
-import pydgraph
-from cassandra.cluster import Cluster
-from pymongo import MongoClient
+import falcon.media
+
+from connect import connect_cassandra, connect_mongo, CASSANDRA_KEYSPACE, CASSANDRA_REPLICATION_FACTOR
+from Cassandra import modelCassandra
+from Mongo import resourcesMongo
+from resources import CollectionResource, UpdatesResource, MongoQueries, CassandraQueries
+
+# Cassandra: conexión, keyspace y tablas
+session = connect_cassandra()
+cassandra = modelCassandra.ResourcesCassandra(session)
+cassandra.create_keyspace(CASSANDRA_KEYSPACE, CASSANDRA_REPLICATION_FACTOR)
+session.set_keyspace(CASSANDRA_KEYSPACE)
+cassandra.create_schema()
+
+# MongoDB: conexión e índices
+mongo = resourcesMongo.ResourcesMongo(connect_mongo())
+mongo.create_indexes()
 
 
-MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017/")
-MONGO_DATABASE = os.getenv("MONGO_DATABASE", "bookstore")
+def a_json(valor):
+    # Las fechas se mandan como texto (2026-11-29T21:13:00)
+    return valor.isoformat() if hasattr(valor, "isoformat") else str(valor)
 
-CASSANDRA_CLUSTER_IPS = [
-    host.strip()
-    for host in os.getenv("CASSANDRA_CLUSTER_IPS", "127.0.0.1").split(",")
-    if host.strip()
-]
-DGRAPH_ADDRESS = os.getenv("DGRAPH_ADDRESS", "localhost:9080")
 
-mongo_client = MongoClient(
-    MONGO_URI,
-    serverSelectionTimeoutMS=5000,
-)
+# cors_enable permite que la página en React (otro puerto) llame a la API
+app = falcon.asgi.App(cors_enable=True)
+app.resp_options.media_handlers["application/json"] = falcon.media.JSONHandler(dumps=partial(json.dumps, default=a_json))
 
-db = mongo_client[MONGO_DATABASE]
+# Guardar datos (POST) y buscar uno por id (GET)
+users = CollectionResource(mongo, "users")
+categories = CollectionResource(mongo, "category")
+habits = CollectionResource(mongo, "habits")
+challenges = CollectionResource(mongo, "challenge")
 
-client_stub = pydgraph.DgraphClientStub('localhost:9080')
-client = pydgraph.DgraphClient(client_stub)
+app.add_route("/users", users)
+app.add_route("/users/{id}", users, suffix="item")
+app.add_route("/categories", categories)
+app.add_route("/categories/{id}", categories, suffix="item")
+app.add_route("/habits", habits)
+app.add_route("/habits/{id}", habits, suffix="item")
+app.add_route("/challenges", challenges)
+app.add_route("/challenges/{id}", challenges, suffix="item")
+app.add_route("/updates", UpdatesResource(mongo, cassandra))
 
-def connect():
-    cluster = Cluster(CASSANDRA_CLUSTER_IPS)
-    session = cluster.connect()
+# Consultas de MongoDB
+consultas_mongo = MongoQueries(mongo)
+app.add_route("/mongo/usuarios/{user_id}/estadisticas", consultas_mongo, suffix="estadisticas")
+app.add_route("/mongo/categorias/{category_id}/habitos-populares", consultas_mongo, suffix="habitos_populares")
+app.add_route("/mongo/usuarios/{user_id}/categorias", consultas_mongo, suffix="categorias")
+app.add_route("/mongo/ciudades/{city}/top-rachas", consultas_mongo, suffix="top_rachas")
+app.add_route("/mongo/usuarios/{user_id}/comparativa/{category_id}", consultas_mongo, suffix="comparativa")
+app.add_route("/mongo/usuarios/{user_id}/menor-actividad", consultas_mongo, suffix="menor_actividad")
+app.add_route("/mongo/categorias/{category_id}/retos-cumplimiento", consultas_mongo, suffix="retos_cumplimiento")
+app.add_route("/mongo/ciudades/actividad", consultas_mongo, suffix="ciudades_actividad")
 
-    stub = pydgraph.DgraphClientStub(DGRAPH_ADDRESS)
-    dgraph_client = pydgraph.DgraphClient(stub)
-
-    return session, dgraph_client, db
-
-app = falcon.asgi.App()
-
-app.add_route("/users")
-app.add_route("/users/{id}")
-app.add_route("/habits")
-app.add_route("/habits/{id}")
-app.add_route("/challenges")
-app.add_route("/challenges/{id}")
-app.add_route("/categories")
-app.add_route("/categories/{id}")
-app.add_route("/updates")
-app.add_route("/updates/{id}")
+# Consultas de Cassandra
+consultas_cassandra = CassandraQueries(cassandra)
+app.add_route("/cassandra/usuarios/{username}/retos-cumplidos", consultas_cassandra, suffix="retos_cumplidos")
+app.add_route("/cassandra/usuarios/{username}/habitos/{habito}/entradas", consultas_cassandra, suffix="entradas_habito")
+app.add_route("/cassandra/usuarios/{username}/inscripciones", consultas_cassandra, suffix="inscripciones")
+app.add_route("/cassandra/usuarios/{username}/logros", consultas_cassandra, suffix="logros")
+app.add_route("/cassandra/usuarios/{username}/habitos/{habito}/rachas", consultas_cassandra, suffix="rachas")
+app.add_route("/cassandra/usuarios/{username}/entradas", consultas_cassandra, suffix="entradas_fecha")
+app.add_route("/cassandra/usuarios/{username}/retos/{reto}/progreso", consultas_cassandra, suffix="progreso")
+app.add_route("/cassandra/retos/{reto}/ranking", consultas_cassandra, suffix="ranking")

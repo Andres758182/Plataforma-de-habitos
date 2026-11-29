@@ -1,0 +1,7 @@
+_id,title,description,habit_id,category_id,start_date,end_date,time,created_at
+r1,Pasos de noviembre,"Caminar 10,000 pasos diarios por 30 días",h13,c1,2026-08-07,2026-12-31,30,2026-08-07T06:39:00
+r2,Corre 5k,Correr 5 km diarios por 14 días,h10,c1,2026-06-24,2026-12-31,14,2026-06-24T06:51:00
+r3,Hidratación total,Tomar 8 vasos de agua diarios por 21 días,h57,c2,2026-06-25,2026-12-31,21,2026-06-25T06:19:00
+r4,Dormir 8 horas,Dormir 8 horas diarias por 21 días,h7,c2,2026-09-07,2026-12-31,21,2026-09-07T06:23:00
+r5,Fruta diaria,Comer 3 porciones de fruta diarias por 14 días,h53,c2,2026-08-19,2026-12-31,14,2026-08-19T06:50:00
+r6,Cama hecha,Hacer la cama todos los días por 7 días,h51,c3,2026-06-09,2026-12-31,7,2026-06-09T06:56:00

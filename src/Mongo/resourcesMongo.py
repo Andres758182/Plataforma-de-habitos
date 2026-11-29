@@ -1,10 +1,18 @@
 import falcon;
 from bson.objectid import ObjectId
-from datetime import datetime
+from datetime import datetime, timedelta
 from calendar import monthrange
+import csv
 import json
 import asyncio
 import os
+
+DATA_DIR = os.path.join(os.path.dirname(__file__), '..', 'data')
+
+
+def leer_csv(nombre):
+    with open(os.path.join(DATA_DIR, nombre), encoding='utf-8', newline='') as f:
+        return list(csv.DictReader(f))
 
 
 class ResourcesMongo:
@@ -26,7 +34,7 @@ class ResourcesMongo:
         "description": str,
         "category_id": str,
         "frequency_type": str,
-        "satatus": str,
+        "status": str,
         "enrolled_date": str,
         "last_checked_date": str,
         "completed_date": str,
@@ -62,6 +70,63 @@ class ResourcesMongo:
     def __init__(self, db):
         self.db = db
 
+    def create_indexes(self):
+        self.db["users"].create_index([("city", 1)])
+        self.db["habits"].create_index([("category_id", 1)])
+        self.db["challenge"].create_index([("category_id", 1)])
+        self.db["activity_logs"].create_index([("user_id", 1)])
+        self.db["activity_logs"].create_index([("external_id", 1)])
+        self.db["activity_logs"].create_index([("datetime", -1)])
+
+    @staticmethod
+    def _fecha(texto):
+        return datetime.fromisoformat(texto) if texto else None
+
+    @staticmethod
+    def _lista(texto):
+        return texto.split(";") if texto else []
+
+    def prepare(self, col, data):
+        # Convierte los textos que vienen del CSV a su tipo
+        if col == "users":
+            data["current_streak"] = int(data["current_streak"])
+            data["created_at"] = self._fecha(data["created_at"])
+            data["habits_ids"] = self._lista(data["habits_ids"])
+            data["challenge_ids"] = self._lista(data["challenge_ids"])
+            data["friends"] = self._lista(data["friends"])
+        elif col == "category":
+            data["created_at"] = self._fecha(data["created_at"])
+        elif col == "habits":
+            data["goal"] = float(data["goal"])
+            data["enrolled_date"] = self._fecha(data["enrolled_date"])
+            data["last_checked_date"] = self._fecha(data["last_checked_date"])
+            data["completed_date"] = self._fecha(data["completed_date"])
+        elif col == "challenge":
+            data["time"] = int(data["time"])
+            data["start_date"] = self._fecha(data["start_date"])
+            data["end_date"] = self._fecha(data["end_date"])
+            data["created_at"] = self._fecha(data["created_at"])
+        elif col == "activity_logs":
+            data["increment"] = float(data["increment"]) if data["increment"] else None
+            data["datetime"] = self._fecha(data["datetime"])
+        return data
+
+    def insert(self, col, data):
+        self.db[col].insert_one(self.prepare(col, data))
+        return str(data["_id"])
+
+    def bulk_insert(self):
+        archivos = {"users": "users.csv", "category": "category.csv", "habits": "habits.csv",
+                    "challenge": "challenge.csv", "activity_logs": "updates.csv"}
+        for col, archivo in archivos.items():
+            self.db[col].delete_many({})  # borrar lo anterior para no duplicar
+            self.db[col].insert_many([self.prepare(col, row) for row in leer_csv(archivo)])
+
+    def challenges_of_habit(self, title):
+        # Retos de un hábito (el hábito del reto es el de quien lo creó, por eso se busca por título)
+        habits_ids = [h["_id"] for h in self.db["habits"].find({"title": title}, {"_id": 1})]
+        return list(self.db["challenge"].find({"habit_id": {"$in": habits_ids}}))
+
     async def insert_document(self, data, type, col):
         data = self.validate_data(data, type)
         result = self.db[col].insert_one(data)
@@ -73,7 +138,7 @@ class ResourcesMongo:
             self.db[col].insert_many(data)
 
     async def get_document_by_id(self, _id, col):
-        document = self.db[col].find_one({'_id': ObjectId(_id)})
+        document = self.db[col].find_one({'_id': ObjectId(_id) if ObjectId.is_valid(_id) else _id})
         if document:
             document['_id'] = str(document['_id'])
             return document
@@ -95,9 +160,9 @@ class ResourcesMongo:
     @staticmethod
     def _month_bounds(year: int, month: int):
         last_day = monthrange(year, month)[1]
-        start_str = f"{year:04d}-{month:02d}-01"
-        end_str = f"{year:04d}-{month:02d}-{last_day:02d}T23:59:59"
-        return start_str, end_str
+        start = datetime(year, month, 1)
+        end = datetime(year, month, last_day, 23, 59, 59)
+        return start, end
 
     @staticmethod
     def _previous_month(year: int, month: int):
@@ -107,92 +172,40 @@ class ResourcesMongo:
 
     # Requerimiento 1 - Estadísticas Mensuales Generales de un Usuario
     async def monthly_user_stats(self, user_id: str, year: int, month: int):
-        start_str, end_str = self._month_bounds(year, month)
-        user_oid = ObjectId(user_id) if ObjectId.is_valid(user_id) else None
+        start, end = self._month_bounds(year, month)
+        fechas = {"$gte": start, "$lte": end}
+        user_doc = self.db["users"].find_one({"_id": user_id})
+        if not user_doc:
+            return {}
 
-        user_doc = self.db["users"].find_one({"_id": user_oid}) if user_oid else self.db["users"].find_one({"_id": user_id})
-        current_streak = user_doc.get("current_streak", 0) if user_doc else 0
-
-        habit_ids_str = [str(x) for x in (user_doc.get("habits_ids", []) if user_doc else [])]
-        habit_oids = [ObjectId(x) for x in habit_ids_str if ObjectId.is_valid(x)]
-
-        challenge_ids_str = [str(x) for x in (user_doc.get("challenge_ids", []) if user_doc else [])]
-        challenge_oids = [ObjectId(x) for x in challenge_ids_str if ObjectId.is_valid(x)]
-
-        habits_started = self.db["habits"].count_documents({
-            "$or": [{"_id": {"$in": habit_oids}}, {"_id": {"$in": habit_ids_str}}],
-            "enrolled_date": {"$gte": start_str, "$lte": end_str},
-        })
-        habits_completed = self.db["habits"].count_documents({
-            "$or": [{"_id": {"$in": habit_oids}}, {"_id": {"$in": habit_ids_str}}],
-            "completed_date": {"$gte": start_str, "$lte": end_str},
-        })
-
-        challenges_started = self.db["challenge"].count_documents({
-            "$or": [{"_id": {"$in": challenge_oids}}, {"_id": {"$in": challenge_ids_str}}],
-            "start_date": {"$gte": start_str, "$lte": end_str},
-        })
-        challenges_completed = self.db["challenge"].count_documents({
-            "$or": [{"_id": {"$in": challenge_oids}}, {"_id": {"$in": challenge_ids_str}}],
-            "end_date": {"$gte": start_str, "$lte": end_str},
-        })
-
-        total_activities = self.db["activity_logs"].count_documents({
-            "user_id": str(user_id),
-            "datetime": {"$gte": start_str, "$lte": end_str},
-        })
-
+        habits_ids = user_doc.get("habits_ids", [])
         return {
-            "user_id": str(user_id),
+            "usuario": user_doc["name"],
             "periodo": f"{year:04d}-{month:02d}",
-            "racha_actual": current_streak,
-            "habitos_empezados": habits_started,
-            "habitos_cumplidos": habits_completed,
-            "retos_empezados": challenges_started,
-            "retos_cumplidos": challenges_completed,
-            "total_actividades": total_activities,
-            "total_realizados_general": habits_completed + challenges_completed + total_activities,
+            "racha_actual": user_doc.get("current_streak", 0),
+            "habitos_empezados": self.db["habits"].count_documents({"_id": {"$in": habits_ids}, "enrolled_date": fechas}),
+            "habitos_cumplidos": self.db["habits"].count_documents({"_id": {"$in": habits_ids}, "completed_date": fechas}),
+            "retos_empezados": self.db["activity_logs"].count_documents({"user_id": user_id, "type": "challenge", "datetime": fechas}),
+            "retos_cumplidos": self.db["activity_logs"].count_documents({"user_id": user_id, "type": "challenge_completed", "datetime": fechas}),
+            "actividades_realizadas": self.db["activity_logs"].count_documents({"user_id": user_id, "datetime": fechas}),
         }
 
     # Requerimiento 2 - Hábitos Populares del Mes Pasado por Categoría
-    async def top_habits_last_month_by_category(self, category_id: str, ref_year: int = None, ref_month: int = None):
+    async def top_habits_last_month_by_category(self, category_id: str):
         now = datetime.now()
-        y, m = self._previous_month(ref_year or now.year, ref_month or now.month)
-        start_str, end_str = self._month_bounds(y, m)
-
-        cat_id_str = str(category_id)
-        habits_in_cat = list(self.db["habits"].find({"category_id": cat_id_str}))
-        habit_id_map = {str(h["_id"]): h for h in habits_in_cat}
-        habit_keys = list(habit_id_map.keys())
+        start, end = self._month_bounds(*self._previous_month(now.year, now.month))
+        habits_ids = [h["_id"] for h in self.db["habits"].find({"category_id": category_id}, {"_id": 1})]
 
         pipeline = [
-            {
-                "$match": {
-                    "type": "habit",
-                    "external_id": {"$in": habit_keys},
-                    "datetime": {"$gte": start_str, "$lte": end_str},
-                }
-            },
-            {
-                "$group": {
-                    "_id": "$external_id",
-                    "interacciones": {"$sum": 1},
-                }
-            },
+            {"$match": {"type": "habit", "external_id": {"$in": habits_ids}, "datetime": {"$gte": start, "$lte": end}}},
+            {"$lookup": {"from": "habits", "localField": "external_id", "foreignField": "_id", "as": "habito"}},
+            {"$unwind": "$habito"},
+            {"$group": {"_id": "$habito.title", "interacciones": {"$sum": 1}}},
             {"$sort": {"interacciones": -1}},
             {"$limit": 5},
+            {"$project": {"_id": 0, "habito": "$_id", "interacciones": "$interacciones"}},
         ]
-
-        results = []
-        for row in self.db["activity_logs"].aggregate(pipeline):
-            h = habit_id_map.get(row["_id"], {})
-            results.append({
-                "habit_id": row["_id"],
-                "title": h.get("title"),
-                "description": h.get("description"),
-                "interacciones": row["interacciones"],
-            })
-        return results
+        return list(self.db["activity_logs"].aggregate(pipeline))
 
     # Requerimiento 3 - Categorías con Mayor Inscripción de Hábitos
     async def top_categories_by_user_habits(self, user_id: str):
@@ -251,12 +264,77 @@ class ResourcesMongo:
         return list(self.db["users"].aggregate(pipeline))
 
     # Requerimiento 5 - Comparativa Mensual de Estadísticas por Categoría
-    
+    def _category_stats(self, user_doc, category_id, start, end):
+        fechas = {"$gte": start, "$lte": end}
+        habits_ids = [h["_id"] for h in self.db["habits"].find({"category_id": category_id, "_id": {"$in": user_doc.get("habits_ids", [])}}, {"_id": 1})]
+        challenge_ids = [c["_id"] for c in self.db["challenge"].find({"category_id": category_id}, {"_id": 1})]
+        return {
+            "habitos_empezados": self.db["habits"].count_documents({"_id": {"$in": habits_ids}, "enrolled_date": fechas}),
+            "habitos_cumplidos": self.db["habits"].count_documents({"_id": {"$in": habits_ids}, "completed_date": fechas}),
+            "retos_empezados": self.db["activity_logs"].count_documents({"user_id": user_doc["_id"], "type": "challenge", "external_id": {"$in": challenge_ids}, "datetime": fechas}),
+            "retos_cumplidos": self.db["activity_logs"].count_documents({"user_id": user_doc["_id"], "type": "challenge_completed", "external_id": {"$in": challenge_ids}, "datetime": fechas}),
+            "actividades_realizadas": self.db["activity_logs"].count_documents({"user_id": user_doc["_id"], "external_id": {"$in": habits_ids + challenge_ids}, "datetime": fechas}),
+        }
+
+    async def monthly_comparison_by_category(self, user_id: str, category_id: str):
+        user_doc = self.db["users"].find_one({"_id": user_id})
+        if not user_doc:
+            return []
+
+        now = datetime.now()
+        actual = self._category_stats(user_doc, category_id, *self._month_bounds(now.year, now.month))
+        pasado = self._category_stats(user_doc, category_id, *self._month_bounds(*self._previous_month(now.year, now.month)))
+        return [
+            {"dato": dato, "mes_actual": actual[dato], "mes_pasado": pasado[dato], "diferencia": actual[dato] - pasado[dato]}
+            for dato in actual
+        ]
+
     # Requerimiento 6 - Hábitos con Menor Rendimiento o Actividad
-   
+    async def lowest_activity_habits(self, user_id: str):
+        hace_un_mes = datetime.now() - timedelta(days=30)
+        pipeline = [
+            {"$match": {"user_id": user_id, "type": "habit", "datetime": {"$gte": hace_un_mes}}},
+            {"$group": {"_id": "$external_id", "entradas": {"$sum": 1}}},
+            {"$sort": {"entradas": 1}},
+            {"$limit": 3},
+            {"$lookup": {"from": "habits", "localField": "_id", "foreignField": "_id", "as": "habito"}},
+            {"$project": {"_id": 0, "habito": {"$arrayElemAt": ["$habito.title", 0]}, "entradas": "$entradas"}},
+        ]
+        return list(self.db["activity_logs"].aggregate(pipeline))
 
     # Requerimiento 7 – Retos con Mayor Tasa de Cumplimiento
-   
+    async def top_challenges_completion_rate(self, category_id: str):
+        challenge_ids = [c["_id"] for c in self.db["challenge"].find({"category_id": category_id}, {"_id": 1})]
+        pipeline = [
+            {"$match": {"type": {"$in": ["challenge", "challenge_completed"]}, "external_id": {"$in": challenge_ids}}},
+            {"$group": {
+                "_id": "$external_id",
+                "inscritos": {"$sum": {"$cond": [{"$eq": ["$type", "challenge"]}, 1, 0]}},
+                "cumplidos": {"$sum": {"$cond": [{"$eq": ["$type", "challenge_completed"]}, 1, 0]}},
+            }},
+            {"$project": {
+                "inscritos": 1,
+                "cumplidos": 1,
+                "tasa_cumplimiento": {"$round": [{"$multiply": [{"$divide": ["$cumplidos", "$inscritos"]}, 100]}, 1]},
+            }},
+            {"$sort": {"tasa_cumplimiento": -1}},
+            {"$limit": 5},
+            {"$lookup": {"from": "challenge", "localField": "_id", "foreignField": "_id", "as": "reto"}},
+            {"$project": {"_id": 0, "titulo": {"$arrayElemAt": ["$reto.title", 0]}, "inscritos": "$inscritos", "cumplidos": "$cumplidos", "tasa_cumplimiento": "$tasa_cumplimiento"}},
+        ]
+        return list(self.db["activity_logs"].aggregate(pipeline))
 
     # Requerimiento 8 - Ciudades con Mayor Actividad Global
-
+    async def top_cities_activity_last_month(self):
+        now = datetime.now()
+        start, end = self._month_bounds(*self._previous_month(now.year, now.month))
+        pipeline = [
+            {"$match": {"datetime": {"$gte": start, "$lte": end}}},
+            {"$group": {"_id": "$user_id", "actividad": {"$sum": 1}}},
+            {"$lookup": {"from": "users", "localField": "_id", "foreignField": "_id", "as": "usuario"}},
+            {"$unwind": "$usuario"},
+            {"$group": {"_id": "$usuario.city", "actividad": {"$sum": "$actividad"}}},
+            {"$sort": {"actividad": -1}},
+            {"$project": {"_id": 0, "ciudad": "$_id", "actividad": "$actividad"}},
+        ]
+        return list(self.db["activity_logs"].aggregate(pipeline))

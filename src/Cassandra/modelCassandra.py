@@ -1,8 +1,18 @@
 #!/usr/bin/env python3
+import csv
 import datetime
-import random
+import os
 
 from cassandra.query import BatchStatement
+from cassandra.util import Date, Time
+
+DATA_DIR = os.path.join(os.path.dirname(__file__), '..', 'data')
+
+
+def leer_csv(nombre):
+    with open(os.path.join(DATA_DIR, nombre), encoding='utf-8', newline='') as f:
+        return list(csv.DictReader(f))
+
 
 class ResourcesCassandra:
     def __init__(self, session):
@@ -154,29 +164,6 @@ class ResourcesCassandra:
         LIMIT 5
     """
 
-    USUARIOS = ['andres', 'sofia', 'luis', 'caro', 'diego', 'valeria', 'omara', 'santiago']
-
-    HABITOS = [
-        ('gimnasio', 'ejercicio', 60),
-        ('correr', 'ejercicio', 5),
-        ('pasos', 'ejercicio', 10000),
-        ('agua', 'bienestar', 8),
-        ('dormir', 'bienestar', 8),
-        ('fruta', 'bienestar', 3),
-        ('lavar dientes', 'higiene', 3),
-        ('bañarse', 'higiene', 1),
-        ('hacer la cama', 'higiene', 1),
-    ]
-
-    RETOS = [
-        ('Pasos de noviembre', 'pasos', 'ejercicio', 30, 'Caminar 10,000 pasos diarios por 30 días'),
-        ('Corre 5k', 'correr', 'ejercicio', 14, 'Correr 5 km diarios por 14 días'),
-        ('Hidratación total', 'agua', 'bienestar', 21, 'Tomar 8 vasos de agua diarios por 21 días'),
-        ('Dormir 8 horas', 'dormir', 'bienestar', 21, 'Dormir 8 horas diarias por 21 días'),
-        ('Fruta diaria', 'fruta', 'bienestar', 14, 'Comer 3 porciones de fruta diarias por 14 días'),
-        ('Cama hecha', 'hacer la cama', 'higiene', 7, 'Hacer la cama todos los días por 7 días'),
-    ]
-
     def execute_batch(self, stmt, data):
         batch_size = 10
         for i in range(0, len(data), batch_size):
@@ -196,7 +183,14 @@ class ResourcesCassandra:
         progreso_stmt = self.session.prepare("INSERT INTO progreso_por_reto (username, nombre_reto, fecha, cantidad_diaria, porcentaje_cumplimiento, estado_reto) VALUES (?, ?, ?, ?, ?, ?)")
         ranking_stmt = self.session.prepare("INSERT INTO ranking_por_reto (nombre_reto, fecha_hora_culminacion, username) VALUES (?, ?, ?)")
 
-        hoy = datetime.date.today()
+        # Leer los CSV
+        usuarios = {u['_id']: u['name'] for u in leer_csv('users.csv')}
+        categorias = {c['_id']: c['name'] for c in leer_csv('category.csv')}
+        habitos = {h['_id']: h for h in leer_csv('habits.csv')}
+        retos = {r['_id']: r for r in leer_csv('challenge.csv')}
+        updates = sorted(leer_csv('updates.csv'), key=lambda u: u['datetime'])
+
+        metas = {h['title']: float(h['goal']) for h in habitos.values()}
 
         retos_cumplidos_data = []
         entradas_habito_data = []
@@ -207,86 +201,212 @@ class ResourcesCassandra:
         progreso_data = []
         ranking_data = []
 
-        for username in self.USUARIOS:
-            habitos_usuario = random.sample(self.HABITOS, 4)
+        totales = {}         # (username, hábito, fecha) -> cantidad acumulada del día
+        ultima_entrada = {}  # (username, hábito, fecha) -> fecha_hora de la última entrada del día
+        inscripciones = []   # (username, fecha_inscripcion, reto)
 
-            for nombre_habito, categoria, meta in habitos_usuario:
-                # Entradas de los últimos 30 días: una en la mañana y otra en la noche
-                for dias_atras in range(30):
-                    fecha = hoy - datetime.timedelta(days=dias_atras)
-                    cantidad = 0
-                    for hora in [random.randint(7, 12), random.randint(18, 22)]:
-                        cantidad += random.randint(0, meta)
-                        estado = 'cumplida' if cantidad >= meta else 'pendiente'
-                        hora_entrada = datetime.time(hora, random.randint(0, 59))
-                        fecha_hora = datetime.datetime.combine(fecha, hora_entrada)
-                        entradas_habito_data.append((username, nombre_habito, fecha_hora, estado, cantidad))
-                        entradas_fecha_data.append((username, fecha, hora_entrada, nombre_habito, cantidad, estado))
+        # Entradas de hábitos e inscripciones a retos
+        for u in updates:
+            username = usuarios[u['user_id']]
+            fecha_hora = datetime.datetime.fromisoformat(u['datetime'])
 
-                # Rachas pasadas de los últimos 6 meses
-                inicio = hoy - datetime.timedelta(days=180)
-                while inicio < hoy:
-                    duracion = random.randint(2, 20)
-                    fin = inicio + datetime.timedelta(days=duracion - 1)
-                    if fin >= hoy:
-                        break
+            if u['type'] == 'habit':
+                nombre_habito = habitos[u['external_id']]['title']
+                clave = (username, nombre_habito, fecha_hora.date())
+                totales[clave] = totales.get(clave, 0) + float(u['increment'])
+                ultima_entrada[clave] = fecha_hora
+                cantidad = totales[clave]
+                estado = 'cumplida' if cantidad >= metas[nombre_habito] else 'pendiente'
+                entradas_habito_data.append((username, nombre_habito, fecha_hora, estado, cantidad))
+                entradas_fecha_data.append((username, fecha_hora.date(), fecha_hora.time(), nombre_habito, cantidad, estado))
+
+            elif u['type'] == 'challenge':
+                reto = retos[u['external_id']]
+                inscripciones.append((username, fecha_hora, reto))
+                inscripciones_data.append((username, fecha_hora, reto['title'], categorias[reto['category_id']], int(reto['time'])))
+
+        # Rachas: días seguidos en los que se cumplió la meta del hábito
+        dias_cumplidos = {}
+        for (username, nombre_habito, fecha), cantidad in totales.items():
+            if cantidad >= metas[nombre_habito]:
+                dias_cumplidos.setdefault((username, nombre_habito), []).append(fecha)
+
+        for (username, nombre_habito), dias in dias_cumplidos.items():
+            inicio = dias[0]
+            for i in range(1, len(dias) + 1):
+                # Si el siguiente día también se cumplió, la racha sigue
+                if i < len(dias) and dias[i] == dias[i - 1] + datetime.timedelta(days=1):
+                    continue
+
+                fin = dias[i - 1]
+                duracion = (fin - inicio).days + 1
+                if duracion >= 2:
                     rachas_data.append((username, nombre_habito, fin, inicio, duracion))
 
-                    # Logro por cada racha de 7 o 14 días
-                    for dias_logro in [7, 14]:
-                        if duracion >= dias_logro:
-                            dia_logro = inicio + datetime.timedelta(days=dias_logro - 1)
-                            fecha_hora = datetime.datetime.combine(dia_logro, datetime.time(21, random.randint(0, 59)))
-                            titulo = f"{dias_logro} días de {nombre_habito}"
-                            descripcion = f"Cumpliste tu meta de {nombre_habito} {dias_logro} días seguidos"
-                            logros_data.append((username, fecha_hora, titulo, descripcion, nombre_habito))
+                # Logro por cada racha de 7 o 14 días
+                for dias_logro in [7, 14]:
+                    if duracion >= dias_logro:
+                        dia_logro = inicio + datetime.timedelta(days=dias_logro - 1)
+                        fecha_hora = ultima_entrada[(username, nombre_habito, dia_logro)]
+                        titulo = f"{dias_logro} días de {nombre_habito}"
+                        descripcion = f"Cumpliste tu meta de {nombre_habito} {dias_logro} días seguidos"
+                        logros_data.append((username, fecha_hora, titulo, descripcion, nombre_habito))
 
-                    inicio = fin + datetime.timedelta(days=random.randint(1, 7))
+                if i < len(dias):
+                    inicio = dias[i]
 
-            # Retos: cada usuario se inscribe a todos los retos
-            for nombre_reto, nombre_habito, categoria, duracion, descripcion in self.RETOS:
-                meta = [h[2] for h in self.HABITOS if h[0] == nombre_habito][0]
-                fecha_inscripcion = datetime.datetime.combine(
-                    hoy - datetime.timedelta(days=random.randint(5, 365)),
-                    datetime.time(random.randint(7, 22), random.randint(0, 59)),
-                )
-                inscripciones_data.append((username, fecha_inscripcion, nombre_reto, categoria, duracion))
+        # Progreso diario de cada reto: se cumple al juntar la meta total (meta diaria x duración)
+        hoy = datetime.date.today()
+        for username, fecha_inscripcion, reto in inscripciones:
+            nombre_reto = reto['title']
+            nombre_habito = habitos[reto['habit_id']]['title']
+            duracion = int(reto['time'])
+            meta_total = metas[nombre_habito] * duracion
+            acumulado = 0
 
-                # Progreso diario: el reto se cumple al juntar la meta total (meta diaria x duración)
-                meta_total = meta * duracion
-                acumulado = 0
-                ritmo = random.uniform(0.8, 1.3)
-                for dia in range(duracion):
-                    fecha = fecha_inscripcion.date() + datetime.timedelta(days=dia)
-                    if fecha > hoy:
-                        break
-                    cantidad_diaria = round(meta * ritmo * random.uniform(0.8, 1.2))
-                    acumulado += cantidad_diaria
-                    porcentaje = round(min(acumulado / meta_total * 100, 100), 1)
+            for dia in range(duracion):
+                fecha = fecha_inscripcion.date() + datetime.timedelta(days=dia)
+                if fecha > hoy:
+                    break
+                cantidad_diaria = totales.get((username, nombre_habito, fecha), 0)
+                acumulado += cantidad_diaria
+                porcentaje = round(min(acumulado / meta_total * 100, 100), 1)
 
-                    if porcentaje >= 100:
-                        estado_reto = 'cumplido'
-                    elif dia == duracion - 1:
-                        estado_reto = 'no cumplido'
-                    else:
-                        estado_reto = 'en curso'
-                    progreso_data.append((username, nombre_reto, fecha, cantidad_diaria, porcentaje, estado_reto))
+                if porcentaje >= 100:
+                    estado_reto = 'cumplido'
+                elif dia == duracion - 1:
+                    estado_reto = 'no cumplido'
+                else:
+                    estado_reto = 'en curso'
+                progreso_data.append((username, nombre_reto, fecha, cantidad_diaria, porcentaje, estado_reto))
 
-                    if estado_reto == 'cumplido':
-                        fecha_hora_culminacion = datetime.datetime.combine(fecha, datetime.time(random.randint(7, 22), random.randint(0, 59)))
-                        retos_cumplidos_data.append((username, fecha, nombre_reto, fecha_inscripcion.date(), duracion, nombre_habito, descripcion))
-                        ranking_data.append((nombre_reto, fecha_hora_culminacion, username))
-                        break
+                if estado_reto == 'cumplido':
+                    fecha_hora_culminacion = ultima_entrada[(username, nombre_habito, fecha)]
+                    retos_cumplidos_data.append((username, fecha, nombre_reto, fecha_inscripcion.date(), duracion, nombre_habito, reto['description']))
+                    ranking_data.append((nombre_reto, fecha_hora_culminacion, username))
+                    break
 
         # Execute batch inserts
-        self.execute_batch(self.session, retos_cumplidos_stmt, retos_cumplidos_data)
-        self.execute_batch(self.session, entradas_habito_stmt, entradas_habito_data)
-        self.execute_batch(self.session, inscripciones_stmt, inscripciones_data)
-        self.execute_batch(self.session, logros_stmt, logros_data)
-        self.execute_batch(self.session, rachas_stmt, rachas_data)
-        self.execute_batch(self.session, entradas_fecha_stmt, entradas_fecha_data)
-        self.execute_batch(self.session, progreso_stmt, progreso_data)
-        self.execute_batch(self.session, ranking_stmt, ranking_data)
+        self.execute_batch(retos_cumplidos_stmt, retos_cumplidos_data)
+        self.execute_batch(entradas_habito_stmt, entradas_habito_data)
+        self.execute_batch(inscripciones_stmt, inscripciones_data)
+        self.execute_batch(logros_stmt, logros_data)
+        self.execute_batch(rachas_stmt, rachas_data)
+        self.execute_batch(entradas_fecha_stmt, entradas_fecha_data)
+        self.execute_batch(progreso_stmt, progreso_data)
+        self.execute_batch(ranking_stmt, ranking_data)
+
+    # ------------------------
+    # Inserciones de la API (una por una)
+    # ------------------------
+    def registrar_inscripcion(self, username, fecha_hora, nombre_reto, categoria, duracion):
+        self.session.execute(
+            "INSERT INTO inscripciones_por_usuario (username, fecha_inscripcion, nombre_reto, categoria, duracion_dias) VALUES (%s, %s, %s, %s, %s)",
+            [username, fecha_hora, nombre_reto, categoria, duracion])
+
+    def registrar_entrada(self, username, nombre_habito, meta, fecha_hora, incremento, retos):
+        dia = fecha_hora.date()
+        inicio_dia = datetime.datetime.combine(dia, datetime.time())
+
+        # Cantidad del día = la de la última entrada del día + el incremento
+        anterior = self.session.execute(
+            "SELECT cantidad_actualizada FROM entradas_por_usuario_y_habito WHERE username = %s AND nombre_habito = %s AND fecha_hora >= %s AND fecha_hora < %s LIMIT 1",
+            [username, nombre_habito, inicio_dia, fecha_hora]).one()
+        antes = anterior.cantidad_actualizada if anterior else 0
+        cantidad = antes + incremento
+        estado = 'cumplida' if cantidad >= meta else 'pendiente'
+
+        self.session.execute(
+            "INSERT INTO entradas_por_usuario_y_habito (username, nombre_habito, fecha_hora, estado, cantidad_actualizada) VALUES (%s, %s, %s, %s, %s)",
+            [username, nombre_habito, fecha_hora, estado, cantidad])
+        self.session.execute(
+            "INSERT INTO entradas_por_usuario_y_fecha (username, fecha, hora, nombre_habito, cantidad_actualizada, estado) VALUES (%s, %s, %s, %s, %s, %s)",
+            [username, dia, fecha_hora.time(), nombre_habito, cantidad, estado])
+
+        # Si con esta entrada se cumplió la meta del día, se actualiza la racha
+        if estado == 'cumplida' and antes < meta:
+            self.actualizar_racha(username, nombre_habito, dia, fecha_hora)
+
+        return self.actualizar_retos(username, nombre_habito, meta, dia, fecha_hora, cantidad, retos)
+
+    def actualizar_racha(self, username, nombre_habito, dia, fecha_hora):
+        ayer = dia - datetime.timedelta(days=1)
+        ultima = self.session.execute(
+            "SELECT fecha_inicio, fecha_fin, duracion_dias FROM rachas_por_usuario WHERE username = %s AND nombre_habito = %s LIMIT 1",
+            [username, nombre_habito]).one()
+        entrada_ayer = self.session.execute(
+            "SELECT estado FROM entradas_por_usuario_y_habito WHERE username = %s AND nombre_habito = %s AND fecha_hora >= %s AND fecha_hora < %s LIMIT 1",
+            [username, nombre_habito, datetime.datetime.combine(ayer, datetime.time()), datetime.datetime.combine(dia, datetime.time())]).one()
+
+        if ultima and ultima.fecha_fin.date() == ayer:
+            # La racha sigue: como fecha_fin es CK, se borra la fila anterior y se inserta otra
+            inicio = ultima.fecha_inicio.date()
+            duracion = ultima.duracion_dias + 1
+            self.session.execute(
+                "DELETE FROM rachas_por_usuario WHERE username = %s AND nombre_habito = %s AND fecha_fin = %s",
+                [username, nombre_habito, ayer])
+        elif entrada_ayer and entrada_ayer.estado == 'cumplida':
+            # Ayer también se cumplió: empieza una racha de 2 días
+            inicio = ayer
+            duracion = 2
+        else:
+            return
+
+        self.session.execute(
+            "INSERT INTO rachas_por_usuario (username, nombre_habito, fecha_fin, fecha_inicio, duracion_dias) VALUES (%s, %s, %s, %s, %s)",
+            [username, nombre_habito, dia, inicio, duracion])
+
+        # Logro al llegar a 7 o 14 días seguidos
+        if duracion in [7, 14]:
+            self.session.execute(
+                "INSERT INTO logros_por_usuario (username, fecha_hora, titulo, descripcion, nombre_habito) VALUES (%s, %s, %s, %s, %s)",
+                [username, fecha_hora, f"{duracion} días de {nombre_habito}",
+                 f"Cumpliste tu meta de {nombre_habito} {duracion} días seguidos", nombre_habito])
+
+    def actualizar_retos(self, username, nombre_habito, meta, dia, fecha_hora, cantidad, retos):
+        cumplidos = []
+        inscripciones = self.session.execute(
+            "SELECT fecha_inscripcion, nombre_reto, duracion_dias FROM inscripciones_por_usuario WHERE username = %s",
+            [username])
+
+        for insc in inscripciones:
+            reto = retos.get(insc.nombre_reto)
+            inicio = insc.fecha_inscripcion.date()
+            fin = inicio + datetime.timedelta(days=insc.duracion_dias - 1)
+            # Solo cuentan los retos de este hábito que están corriendo
+            if not reto or fecha_hora < insc.fecha_inscripcion or dia > fin:
+                continue
+
+            progreso = list(self.session.execute(
+                "SELECT fecha, cantidad_diaria, estado_reto FROM progreso_por_reto WHERE username = %s AND nombre_reto = %s",
+                [username, insc.nombre_reto]))
+            if any(p.estado_reto == 'cumplido' for p in progreso):
+                continue
+
+            # El reto se cumple al juntar la meta total (meta diaria x duración)
+            acumulado = sum(p.cantidad_diaria for p in progreso if p.fecha.date() < dia) + cantidad
+            porcentaje = round(min(acumulado / (meta * insc.duracion_dias) * 100, 100), 1)
+            if porcentaje >= 100:
+                estado_reto = 'cumplido'
+            elif dia == fin:
+                estado_reto = 'no cumplido'
+            else:
+                estado_reto = 'en curso'
+
+            self.session.execute(
+                "INSERT INTO progreso_por_reto (username, nombre_reto, fecha, cantidad_diaria, porcentaje_cumplimiento, estado_reto) VALUES (%s, %s, %s, %s, %s, %s)",
+                [username, insc.nombre_reto, dia, cantidad, porcentaje, estado_reto])
+
+            if estado_reto == 'cumplido':
+                self.session.execute(
+                    "INSERT INTO retos_cumplidos_por_usuario (username, fecha_fin, nombre_reto, fecha_inicio, duracion_dias, nombre_habito, descripcion) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    [username, dia, insc.nombre_reto, inicio, insc.duracion_dias, nombre_habito, reto['description']])
+                self.session.execute(
+                    "INSERT INTO ranking_por_reto (nombre_reto, fecha_hora_culminacion, username) VALUES (%s, %s, %s)",
+                    [insc.nombre_reto, fecha_hora, username])
+                cumplidos.append(reto)
+
+        return cumplidos
 
     def create_keyspace(self, keyspace, replication_factor):
         self.session.execute(self.CREATE_KEYSPACE.format(keyspace, replication_factor))
@@ -301,83 +421,61 @@ class ResourcesCassandra:
         self.session.execute(self.CREATE_PROGRESO_POR_RETO_TABLE)
         self.session.execute(self.CREATE_RANKING_POR_RETO_TABLE)
 
+    @staticmethod
+    def _filas(rows):
+        # Convierte las filas a diccionarios con fechas normales de Python
+        filas = []
+        for row in rows:
+            fila = row._asdict()
+            for campo, valor in fila.items():
+                if isinstance(valor, Date):
+                    fila[campo] = valor.date()
+                elif isinstance(valor, Time):
+                    fila[campo] = valor.time()
+                elif isinstance(valor, float):
+                    fila[campo] = round(valor, 2)
+            filas.append(fila)
+        return filas
+
     def get_retos_cumplidos(self, username, anio):
         stmt = self.session.prepare(self.SELECT_RETOS_CUMPLIDOS_POR_ANIO)
         rows = self.session.execute(stmt, [username, datetime.date(anio, 1, 1), datetime.date(anio, 12, 31)])
-
-        print(f"\n=== Retos cumplidos por {username} en {anio} ===")
-        for row in rows:
-            print(f"Reto: {row.nombre_reto}")
-            print(f"  - Hábito: {row.nombre_habito}")
-            print(f"  - Inicio: {row.fecha_inicio}")
-            print(f"  - Fin: {row.fecha_fin}")
-            print(f"  - Duración: {row.duracion_dias} días")
-            print(f"  - Descripción: {row.descripcion}")
-            print()
+        return self._filas(rows)
 
     def get_entradas_habito_ultimo_mes(self, username, nombre_habito):
         hace_un_mes = datetime.datetime.now() - datetime.timedelta(days=30)
         stmt = self.session.prepare(self.SELECT_ENTRADAS_POR_HABITO_ULTIMO_MES)
         rows = self.session.execute(stmt, [username, nombre_habito, hace_un_mes])
-
-        print(f"\n=== Entradas de {username} en {nombre_habito} (último mes) ===")
-        for row in rows:
-            print(f"{row.fecha_hora:%Y-%m-%d %H:%M}  |  cantidad: {row.cantidad_actualizada:g}  |  {row.estado}")
+        return self._filas(rows)
 
     def get_ultimas_inscripciones(self, username):
         stmt = self.session.prepare(self.SELECT_ULTIMAS_INSCRIPCIONES)
         rows = self.session.execute(stmt, [username])
-
-        print(f"\n=== Últimos retos inscritos por {username} ===")
-        for row in rows:
-            print(f"Reto: {row.nombre_reto}")
-            print(f"  - Categoría: {row.categoria}")
-            print(f"  - Fecha de inscripción: {row.fecha_inscripcion:%Y-%m-%d %H:%M}")
-            print(f"  - Duración: {row.duracion_dias} días")
-            print()
+        return self._filas(rows)
 
     def get_logros_ultimo_mes(self, username):
         hace_un_mes = datetime.datetime.now() - datetime.timedelta(days=30)
         stmt = self.session.prepare(self.SELECT_LOGROS_ULTIMO_MES)
         rows = self.session.execute(stmt, [username, hace_un_mes])
-
-        print(f"\n=== Logros de {username} (último mes) ===")
-        for row in rows:
-            print(f"Logro: {row.titulo}")
-            print(f"  - Descripción: {row.descripcion}")
-            print(f"  - Hábito: {row.nombre_habito}")
-            print(f"  - Fecha: {row.fecha_hora:%Y-%m-%d %H:%M}")
-            print()
+        return self._filas(rows)
 
     def get_rachas_pasadas(self, username, nombre_habito):
         stmt = self.session.prepare(self.SELECT_RACHAS_PASADAS)
         rows = self.session.execute(stmt, [username, nombre_habito])
-
-        print(f"\n=== Rachas pasadas de {username} en {nombre_habito} ===")
-        for row in rows:
-            print(f"{row.fecha_inicio} a {row.fecha_fin}  |  {row.duracion_dias} días")
+        return self._filas(rows)
 
     def get_entradas_por_fecha(self, username, fecha):
         fecha = datetime.datetime.strptime(fecha, "%Y-%m-%d").date()
         stmt = self.session.prepare(self.SELECT_ENTRADAS_POR_FECHA)
         rows = self.session.execute(stmt, [username, fecha])
-
-        print(f"\n=== Entradas de {username} el {fecha} ===")
-        for row in rows:
-            print(f"{row.hora.hour:02d}:{row.hora.minute:02d}  |  {row.nombre_habito}  |  cantidad: {row.cantidad_actualizada:g}  |  {row.estado}")
+        return self._filas(rows)
 
     def get_progreso_reto(self, username, nombre_reto):
         stmt = self.session.prepare(self.SELECT_PROGRESO_RETO)
         rows = self.session.execute(stmt, [username, nombre_reto])
-
-        print(f"\n=== Progreso de {username} en {nombre_reto} ===")
-        for row in rows:
-            print(f"{row.fecha}  |  cantidad: {row.cantidad_diaria:g}  |  {row.porcentaje_cumplimiento:g}%  |  {row.estado_reto}")
+        return self._filas(rows)
 
     def get_ranking_reto(self, nombre_reto):
         stmt = self.session.prepare(self.SELECT_RANKING_RETO)
         rows = self.session.execute(stmt, [nombre_reto])
-
-        print(f"\n=== Primeros en cumplir {nombre_reto} ===")
-        for posicion, row in enumerate(rows, start=1):
-            print(f"{posicion}. {row.username}  |  {row.fecha_hora_culminacion:%Y-%m-%d %H:%M}")
+        return [{"posicion": i, **fila} for i, fila in enumerate(self._filas(rows), start=1)]

@@ -1,30 +1,69 @@
+import asyncio
 import os
 
-from connect import connect_cassandra, CASSANDRA_KEYSPACE, CASSANDRA_REPLICATION_FACTOR
+from connect import connect_cassandra, connect_mongo, CASSANDRA_KEYSPACE, CASSANDRA_REPLICATION_FACTOR
 from Cassandra import modelCassandra
+from Mongo import resourcesMongo
 
 BASE_URL = os.getenv("BASE_URL", "http://localhost:8000")
 
 
 def pedir_usuario():
-    print(f"\nUsuarios de ejemplo: {', '.join(modelCassandra.ResourcesCassandra.USUARIOS)}")
+    usuarios = [u['name'] for u in modelCassandra.leer_csv('users.csv')]
+    print(f"\nUsuarios de ejemplo: {', '.join(usuarios)}")
     return input('Usuario: ').strip()
 
 
 def pedir_habito():
-    print(f"\nHábitos: {', '.join(h[0] for h in modelCassandra.ResourcesCassandra.HABITOS)}")
+    habitos = sorted({h['title'] for h in modelCassandra.leer_csv('habits.csv')})
+    print(f"\nHábitos: {', '.join(habitos)}")
     return input('Hábito: ').strip()
 
 
 def pedir_reto():
-    print(f"\nRetos: {', '.join(r[0] for r in modelCassandra.ResourcesCassandra.RETOS)}")
+    retos = [r['title'] for r in modelCassandra.leer_csv('challenge.csv')]
+    print(f"\nRetos: {', '.join(retos)}")
     return input('Reto: ').strip()
+
+
+def id_usuario(username):
+    usuarios = {u['name']: u['_id'] for u in modelCassandra.leer_csv('users.csv')}
+    return usuarios.get(username)
+
+
+def pedir_categoria():
+    categorias = {c['name']: c['_id'] for c in modelCassandra.leer_csv('category.csv')}
+    print(f"\nCategorías: {', '.join(categorias)}")
+    return categorias.get(input('Categoría: ').strip())
+
+
+def pedir_ciudad():
+    ciudades = sorted({u['city'] for u in modelCassandra.leer_csv('users.csv')})
+    print(f"\nCiudades: {', '.join(ciudades)}")
+    return input('Ciudad: ').strip()
+
+
+def mostrar(consulta):
+    # Para los métodos async de Mongo
+    imprimir(asyncio.run(consulta))
+
+
+def imprimir(resultado):
+    if isinstance(resultado, dict):
+        resultado = [resultado]
+    if not resultado:
+        print("Sin resultados")
+    for fila in resultado:
+        print()
+        for campo, valor in fila.items():
+            print(f"  {campo}: {valor}")
 
 # ------------------------
 # MENU
 # ------------------------
-def menu(session):
+def menu(session, db):
     cassandra = modelCassandra.ResourcesCassandra(session)
+    mongo = resourcesMongo.ResourcesMongo(db)
     while True:
         print("\n--- MENU ---")
         print("1. Crear base de datos")
@@ -45,6 +84,8 @@ def menu(session):
             print("Opción 2 seleccionada: Insertar datos")
             cassandra.bulk_insert()
             print("Datos de Cassandra insertados")
+            mongo.bulk_insert()
+            print("Datos de MongoDB insertados")
         elif option == "3":
             while True:
                 print("\n--- Submenú de Estadísticas y Rendimiento General ---")
@@ -58,16 +99,22 @@ def menu(session):
 
                 if sub_option == "1":
                     print("Sub-opción 1 seleccionada: Consultar estadísticas mensuales generales de un usuario")
-                    # Agregar aquí la lógica para consultar estadísticas mensuales generales de un usuario
+                    user_id = id_usuario(pedir_usuario())
+                    anio = int(input('Año (ejemplo: 2026): ').strip())
+                    mes = int(input('Mes (1-12): ').strip())
+                    mostrar(mongo.monthly_user_stats(user_id, anio, mes))
                 elif sub_option == "2":
                     print("Sub-opción 2 seleccionada: Visualizar la comparativa mensual de estadísticas por categoría")
-                    # Agregar aquí la lógica para visualizar la comparativa mensual de estadísticas por categoría
+                    user_id = id_usuario(pedir_usuario())
+                    category_id = pedir_categoria()
+                    mostrar(mongo.monthly_comparison_by_category(user_id, category_id))
                 elif sub_option == "3":
                     print("Sub-opción 3 seleccionada: Ver las categorías con mayor inscripción de hábitos por parte del usuario")
-                    # Agregar aquí la lógica para ver las categorías con mayor inscripción de hábitos por parte del usuario
+                    user_id = id_usuario(pedir_usuario())
+                    mostrar(mongo.top_categories_by_user_habits(user_id))
                 elif sub_option == "4":
                     print("Sub-opción 4 seleccionada: Consultar las ciudades con mayor actividad global durante el mes pasado")
-                    # Agregar aquí la lógica para consultar las ciudades con mayor actividad global durante el mes pasado
+                    mostrar(mongo.top_cities_activity_last_month())
                 elif sub_option == "5":
                     print("Saliendo del submenú de estadísticas y rendimiento general...")
                     break
@@ -119,27 +166,27 @@ def menu(session):
                     print("Sub-opción 1 seleccionada: Consultar los retos cumplidos de un usuario en un año")
                     username = pedir_usuario()
                     anio = int(input('Año (ejemplo: 2026): ').strip())
-                    cassandra.get_retos_cumplidos(username, anio)
+                    imprimir(cassandra.get_retos_cumplidos(username, anio))
                 elif sub_option == "2":
                     print("Sub-opción 2 seleccionada: Ver las entradas recientes de un hábito específico en el último mes")
                     username = pedir_usuario()
                     nombre_habito = pedir_habito()
-                    cassandra.get_entradas_habito_ultimo_mes(username, nombre_habito)
+                    imprimir(cassandra.get_entradas_habito_ultimo_mes(username, nombre_habito))
                 elif sub_option == "3":
                     print("Sub-opción 3 seleccionada: Consultar las rachas pasadas de un hábito específico")
                     username = pedir_usuario()
                     nombre_habito = pedir_habito()
-                    cassandra.get_rachas_pasadas(username, nombre_habito)
+                    imprimir(cassandra.get_rachas_pasadas(username, nombre_habito))
                 elif sub_option == "4":
                     print("Sub-opción 4 seleccionada: Obtener las entradas diarias de un usuario filtradas por una fecha específica")
                     username = pedir_usuario()
                     fecha = input('Fecha (ejemplo: 2026-11-20): ').strip()
-                    cassandra.get_entradas_por_fecha(username, fecha)
+                    imprimir(cassandra.get_entradas_por_fecha(username, fecha))
                 elif sub_option == "5":
                     print("Sub-opción 5 seleccionada: Consultar el progreso histórico y diario en un reto específico")
                     username = pedir_usuario()
                     nombre_reto = pedir_reto()
-                    cassandra.get_progreso_reto(username, nombre_reto)
+                    imprimir(cassandra.get_progreso_reto(username, nombre_reto))
                 elif sub_option == "6":
                     print("Saliendo del submenú de historiales y seguimiento de actividad...")
                     break
@@ -158,20 +205,23 @@ def menu(session):
 
                 if sub_option == "1":
                     print("Sub-opción 1 seleccionada: Buscar los 5 hábitos más populares del mes pasado por categoría.")
-                    # Agregar aquí la lógica para buscar los 5 hábitos más populares del mes pasado por categoría
+                    category_id = pedir_categoria()
+                    mostrar(mongo.top_habits_last_month_by_category(category_id))
                 elif sub_option == "2":
                     print("Sub-opción 2 seleccionada: Identificar los 3 hábitos con menor rendimiento o actividad del usuario en el último mes.")
-                    # Agregar aquí la lógica para identificar los 3 hábitos con menor rendimiento o actividad del usuario en el último mes
+                    user_id = id_usuario(pedir_usuario())
+                    mostrar(mongo.lowest_activity_habits(user_id))
                 elif sub_option == "3":
                     print("Sub-opción 3 seleccionada: Consultar los 5 retos de una categoría con mayor tasa de cumplimiento.")
-                    # Agregar aquí la lógica para consultar los 5 retos de una categoría con mayor tasa de cumplimiento
+                    category_id = pedir_categoria()
+                    mostrar(mongo.top_challenges_completion_rate(category_id))
                 elif sub_option == "4":
                     print("Sub-opción 4 seleccionada: Buscar retos relacionados con la categoría del último hábito iniciado.")
                     # Agregar aquí la lógica para buscar retos relacionados con la categoría del último hábito iniciado
                 elif sub_option == "5":
                     print("Sub-opción 5 seleccionada: Consultar los últimos 5 retos a los que se inscribió un usuario.")
                     username = pedir_usuario()
-                    cassandra.get_ultimas_inscripciones(username)
+                    imprimir(cassandra.get_ultimas_inscripciones(username))
                 elif sub_option == "6":
                     print("Saliendo del submenú de exploración y análisis de datos...")
                     break
@@ -190,7 +240,8 @@ def menu(session):
 
                 if sub_option == "1":
                     print("Sub-opción 1 seleccionada: Consultar el top de los 10 usuarios con mayor racha filtrados por ciudad.")
-                    # Agregar aquí la lógica para consultar el top de los 10 usuarios con mayor racha filtrados por ciudad
+                    ciudad = pedir_ciudad()
+                    mostrar(mongo.top_users_streak_by_city(ciudad))
                 elif sub_option == "2":
                     print("Sub-opción 2 seleccionada: Encontrar usuarios residentes en la misma ciudad de referencia.")
                     # Agregar aquí la lógica para encontrar usuarios residentes en la misma ciudad de referencia
@@ -200,11 +251,11 @@ def menu(session):
                 elif sub_option == "4":
                     print("Sub-opción 4 seleccionada: Ver los logros recientes ganados por un usuario en el último mes.")
                     username = pedir_usuario()
-                    cassandra.get_logros_ultimo_mes(username)
+                    imprimir(cassandra.get_logros_ultimo_mes(username))
                 elif sub_option == "5":
                     print("Sub-opción 5 seleccionada: Consultar el ranking de los top 5 usuarios en cumplir un reto específico (ordenados por tiempo de culminación).")
                     nombre_reto = pedir_reto()
-                    cassandra.get_ranking_reto(nombre_reto)
+                    imprimir(cassandra.get_ranking_reto(nombre_reto))
                 elif sub_option == "6":
                     print("Saliendo del submenú de ubicación, rankings y logros...")
                     break
@@ -223,7 +274,11 @@ def main():
     session.set_keyspace(CASSANDRA_KEYSPACE)
     cassandra.create_schema()
 
-    menu(session)
+    db = connect_mongo()
+    mongo = resourcesMongo.ResourcesMongo(db)
+    mongo.create_indexes()
+
+    menu(session, db)
 
 
 if __name__ == "__main__":

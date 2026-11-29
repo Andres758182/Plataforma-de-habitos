@@ -22,6 +22,9 @@ def populate_csv(csv_path, endpoint, session):
             raise ValueError(f"El archivo CSV no contiene encabezados: {csv_path}")
 
         for row_number, row in enumerate(rows, start=2):
+            # La API detecta sola cuando se cumple un reto
+            if row.get("type") == "challenge_completed":
+                continue
             response = session.post(
                 f"{BASE_URL}/{endpoint}",
                 json=row,
@@ -32,7 +35,7 @@ def populate_csv(csv_path, endpoint, session):
 
 
 def main():
-    data_dir = Path(__file__).resolve().parent
+    data_dir = Path(__file__).resolve().parent / "data"
     csv_paths = {name: data_dir / name for name in CSV_ENDPOINTS}
     missing_files = [str(path) for path in csv_paths.values() if not path.is_file()]
     if missing_files:
