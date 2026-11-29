@@ -279,14 +279,14 @@ class ResourcesCassandra:
                         break
 
         # Execute batch inserts
-        execute_batch(self.session, retos_cumplidos_stmt, retos_cumplidos_data)
-        execute_batch(self.session, entradas_habito_stmt, entradas_habito_data)
-        execute_batch(self.session, inscripciones_stmt, inscripciones_data)
-        execute_batch(self.session, logros_stmt, logros_data)
-        execute_batch(self.session, rachas_stmt, rachas_data)
-        execute_batch(self.session, entradas_fecha_stmt, entradas_fecha_data)
-        execute_batch(self.session, progreso_stmt, progreso_data)
-        execute_batch(self.session, ranking_stmt, ranking_data)
+        self.execute_batch(self.session, retos_cumplidos_stmt, retos_cumplidos_data)
+        self.execute_batch(self.session, entradas_habito_stmt, entradas_habito_data)
+        self.execute_batch(self.session, inscripciones_stmt, inscripciones_data)
+        self.execute_batch(self.session, logros_stmt, logros_data)
+        self.execute_batch(self.session, rachas_stmt, rachas_data)
+        self.execute_batch(self.session, entradas_fecha_stmt, entradas_fecha_data)
+        self.execute_batch(self.session, progreso_stmt, progreso_data)
+        self.execute_batch(self.session, ranking_stmt, ranking_data)
 
     def create_keyspace(self, keyspace, replication_factor):
         self.session.execute(self.CREATE_KEYSPACE.format(keyspace, replication_factor))
