@@ -6,11 +6,12 @@ from pathlib import Path
 import requests
 
 BASE_URL = os.getenv("BASE_URL", "http://localhost:8000")
+# El orden importa: los hábitos y retos se validan contra categorías y hábitos que ya existan
 CSV_ENDPOINTS = {
     "users.csv": "users",
+    "category.csv": "categories",
     "habits.csv": "habits",
     "challenge.csv": "challenges",
-    "category.csv": "categories",
     "updates.csv": "updates",
 }
 

@@ -6,6 +6,7 @@ import csv
 import json
 import asyncio
 import os
+import uuid
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), '..', 'data')
 
@@ -80,35 +81,43 @@ class ResourcesMongo:
 
     @staticmethod
     def _fecha(texto):
+        if isinstance(texto, datetime):
+            return texto
         return datetime.fromisoformat(texto) if texto else None
 
     @staticmethod
-    def _lista(texto):
-        return texto.split(";") if texto else []
+    def _lista(valor):
+        if isinstance(valor, list):
+            return valor
+        return valor.split(";") if valor else []
 
     def prepare(self, col, data):
-        # Convierte los textos que vienen del CSV a su tipo
+        # Convierte los textos a su tipo y llena lo que no venga (por ejemplo, cuando se registra desde la página)
+        # Ids de texto que no parecen ObjectId, para que los busque igual que los del CSV (u1, h3...)
+        data.setdefault("_id", uuid.uuid4().hex)
+        ahora = datetime.now().replace(microsecond=0)
         if col == "users":
-            data["current_streak"] = int(data["current_streak"])
-            data["created_at"] = self._fecha(data["created_at"])
-            data["habits_ids"] = self._lista(data["habits_ids"])
-            data["challenge_ids"] = self._lista(data["challenge_ids"])
-            data["friends"] = self._lista(data["friends"])
+            data["current_streak"] = int(data.get("current_streak") or 0)
+            data["created_at"] = self._fecha(data.get("created_at")) or ahora
+            data["habits_ids"] = self._lista(data.get("habits_ids"))
+            data["challenge_ids"] = self._lista(data.get("challenge_ids"))
+            data["friends"] = self._lista(data.get("friends"))
         elif col == "category":
-            data["created_at"] = self._fecha(data["created_at"])
+            data["created_at"] = self._fecha(data.get("created_at")) or ahora
         elif col == "habits":
             data["goal"] = float(data["goal"])
-            data["enrolled_date"] = self._fecha(data["enrolled_date"])
-            data["last_checked_date"] = self._fecha(data["last_checked_date"])
-            data["completed_date"] = self._fecha(data["completed_date"])
+            data["status"] = data.get("status") or "activo"
+            data["enrolled_date"] = self._fecha(data.get("enrolled_date")) or ahora
+            data["last_checked_date"] = self._fecha(data.get("last_checked_date"))
+            data["completed_date"] = self._fecha(data.get("completed_date"))
         elif col == "challenge":
             data["time"] = int(data["time"])
-            data["start_date"] = self._fecha(data["start_date"])
-            data["end_date"] = self._fecha(data["end_date"])
-            data["created_at"] = self._fecha(data["created_at"])
+            data["start_date"] = self._fecha(data.get("start_date")) or ahora
+            data["end_date"] = self._fecha(data.get("end_date"))
+            data["created_at"] = self._fecha(data.get("created_at")) or ahora
         elif col == "activity_logs":
-            data["increment"] = float(data["increment"]) if data["increment"] else None
-            data["datetime"] = self._fecha(data["datetime"])
+            data["increment"] = float(data["increment"]) if data.get("increment") else None
+            data["datetime"] = self._fecha(data.get("datetime")) or ahora
         return data
 
     def insert(self, col, data):
@@ -126,6 +135,97 @@ class ResourcesMongo:
         # Retos de un hábito (el hábito del reto es el de quien lo creó, por eso se busca por título)
         habits_ids = [h["_id"] for h in self.db["habits"].find({"title": title}, {"_id": 1})]
         return list(self.db["challenge"].find({"habit_id": {"$in": habits_ids}}))
+
+    def find_documents(self, col, category_id=None, user_id=None):
+        filtro = {}
+        if category_id:
+            filtro["category_id"] = category_id
+        if user_id and col == "habits":
+            # Los hábitos de un usuario son los que tiene en habits_ids
+            usuario = self.db["users"].find_one({"_id": user_id})
+            filtro["_id"] = {"$in": usuario["habits_ids"] if usuario else []}
+
+        documentos = list(self.db[col].find(filtro))
+        for documento in documentos:
+            documento["_id"] = str(documento["_id"])
+        return documentos
+
+    def get_cities(self):
+        return sorted(self.db["users"].distinct("city"))
+
+    # ------------------------
+    # Ediciones y borrados de la API
+    # ------------------------
+    def exists(self, col, filtro):
+        return self.db[col].count_documents(filtro) > 0
+
+    def update_document(self, col, _id, cambios):
+        if "goal" in cambios:
+            cambios["goal"] = float(cambios["goal"])
+        if "end_date" in cambios:
+            cambios["end_date"] = self._fecha(cambios["end_date"])
+        if "status" in cambios:
+            if cambios["status"] not in ["activo", "cumplido"]:
+                raise ValueError("status debe ser activo o cumplido")
+            # Al marcar un hábito como cumplido se guarda la fecha (la usan R1 y R5)
+            cambios["completed_date"] = datetime.now().replace(microsecond=0) if cambios["status"] == "cumplido" else None
+
+        resultado = self.db[col].update_one({"_id": _id}, {"$set": cambios})
+        if resultado.matched_count == 0:
+            return None
+        return self.db[col].find_one({"_id": _id})
+
+    def add_habit_to_user(self, user_id, habit_id):
+        self.db["users"].update_one({"_id": user_id}, {"$addToSet": {"habits_ids": habit_id}})
+
+    def add_challenge_to_user(self, user_id, challenge_id):
+        self.db["users"].update_one({"_id": user_id}, {"$addToSet": {"challenge_ids": challenge_id}})
+
+    def register_activity(self, user_id, fecha_hora, habit_id=None, racha=None):
+        # $max para que una entrada vieja no regrese las fechas hacia atrás
+        cambios = {"$max": {"last_logs": fecha_hora.isoformat()}}
+        if racha is not None:
+            cambios["$set"] = {"current_streak": racha}
+        self.db["users"].update_one({"_id": user_id}, cambios)
+        if habit_id:
+            self.db["habits"].update_one({"_id": habit_id}, {"$max": {"last_checked_date": fecha_hora}})
+
+    def find_habit_owner(self, habit_id):
+        return self.db["users"].find_one({"habits_ids": habit_id})
+
+    def _delete_habits(self, habits_ids):
+        # Los hábitos que usa un reto no se borran, porque el reto apunta a ellos
+        usados = self.db["challenge"].distinct("habit_id")
+        self.db["habits"].delete_many({"_id": {"$in": [h for h in habits_ids if h not in usados]}})
+
+    def delete_habit(self, habit_id):
+        self.db["users"].update_many({"habits_ids": habit_id}, {"$pull": {"habits_ids": habit_id}})
+        self.db["activity_logs"].delete_many({"external_id": habit_id})
+        self._delete_habits([habit_id])
+
+    def delete_user(self, user_id):
+        usuario = self.db["users"].find_one({"_id": user_id})
+        self.db["users"].delete_one({"_id": user_id})
+        self.db["users"].update_many({"friends": user_id}, {"$pull": {"friends": user_id}})
+        self.db["activity_logs"].delete_many({"user_id": user_id})
+        self._delete_habits(usuario.get("habits_ids", []))
+
+    def add_friend(self, user_id, friend_id):
+        self.db["users"].update_one({"_id": user_id}, {"$addToSet": {"friends": friend_id}})
+        self.db["users"].update_one({"_id": friend_id}, {"$addToSet": {"friends": user_id}})
+        return self.db["users"].find_one({"_id": user_id})["friends"]
+
+    def remove_friend(self, user_id, friend_id):
+        self.db["users"].update_one({"_id": user_id}, {"$pull": {"friends": friend_id}})
+        self.db["users"].update_one({"_id": friend_id}, {"$pull": {"friends": user_id}})
+
+    def leave_challenge(self, user_id, challenge_id):
+        self.db["users"].update_one({"_id": user_id}, {"$pull": {"challenge_ids": challenge_id}})
+        # Borra su inscripción y, si lo había cumplido, también el cumplimiento
+        self.db["activity_logs"].delete_many({"user_id": user_id, "external_id": challenge_id})
+
+    def delete_challenge(self, challenge_id):
+        self.db["challenge"].delete_one({"_id": challenge_id})
 
     async def insert_document(self, data, type, col):
         data = self.validate_data(data, type)

@@ -8,7 +8,8 @@ import falcon.media
 from connect import connect_cassandra, connect_mongo, CASSANDRA_KEYSPACE, CASSANDRA_REPLICATION_FACTOR
 from Cassandra import modelCassandra
 from Mongo import resourcesMongo
-from resources import CollectionResource, UpdatesResource, MongoQueries, CassandraQueries
+from resources import (UsersResource, CategoriesResource, HabitsResource, ChallengesResource,
+                       UpdatesResource, CitiesResource, MongoQueries, CassandraQueries)
 
 # Cassandra: conexión, keyspace y tablas
 session = connect_cassandra()
@@ -31,14 +32,17 @@ def a_json(valor):
 app = falcon.asgi.App(cors_enable=True)
 app.resp_options.media_handlers["application/json"] = falcon.media.JSONHandler(dumps=partial(json.dumps, default=a_json))
 
-# Guardar datos (POST) y buscar uno por id (GET)
-users = CollectionResource(mongo, "users")
-categories = CollectionResource(mongo, "category")
-habits = CollectionResource(mongo, "habits")
-challenges = CollectionResource(mongo, "challenge")
+# Usuarios, hábitos, retos y categorías (GET, POST, PATCH y DELETE)
+users = UsersResource(mongo, cassandra)
+categories = CategoriesResource(mongo)
+habits = HabitsResource(mongo, cassandra)
+challenges = ChallengesResource(mongo)
 
 app.add_route("/users", users)
 app.add_route("/users/{id}", users, suffix="item")
+app.add_route("/users/{id}/friends", users, suffix="friends")
+app.add_route("/users/{id}/friends/{friend_id}", users, suffix="friend")
+app.add_route("/users/{id}/challenges/{reto_id}", users, suffix="challenge")
 app.add_route("/categories", categories)
 app.add_route("/categories/{id}", categories, suffix="item")
 app.add_route("/habits", habits)
@@ -46,6 +50,7 @@ app.add_route("/habits/{id}", habits, suffix="item")
 app.add_route("/challenges", challenges)
 app.add_route("/challenges/{id}", challenges, suffix="item")
 app.add_route("/updates", UpdatesResource(mongo, cassandra))
+app.add_route("/cities", CitiesResource(mongo))
 
 # Consultas de MongoDB
 consultas_mongo = MongoQueries(mongo)

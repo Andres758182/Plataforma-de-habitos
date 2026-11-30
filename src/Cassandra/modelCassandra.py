@@ -304,6 +304,12 @@ class ResourcesCassandra:
             "INSERT INTO inscripciones_por_usuario (username, fecha_inscripcion, nombre_reto, categoria, duracion_dias) VALUES (%s, %s, %s, %s, %s)",
             [username, fecha_hora, nombre_reto, categoria, duracion])
 
+    def ultima_entrada(self, username, nombre_habito):
+        fila = self.session.execute(
+            "SELECT fecha_hora FROM entradas_por_usuario_y_habito WHERE username = %s AND nombre_habito = %s LIMIT 1",
+            [username, nombre_habito]).one()
+        return fila.fecha_hora if fila else None
+
     def registrar_entrada(self, username, nombre_habito, meta, fecha_hora, incremento, retos):
         dia = fecha_hora.date()
         inicio_dia = datetime.datetime.combine(dia, datetime.time())
@@ -327,7 +333,23 @@ class ResourcesCassandra:
         if estado == 'cumplida' and antes < meta:
             self.actualizar_racha(username, nombre_habito, dia, fecha_hora)
 
-        return self.actualizar_retos(username, nombre_habito, meta, dia, fecha_hora, cantidad, retos)
+        cumplidos = self.actualizar_retos(username, nombre_habito, meta, dia, fecha_hora, cantidad, retos)
+        return cumplidos, self.racha_actual(username, dia, estado == 'cumplida')
+
+    def racha_actual(self, username, dia, cumplida_hoy):
+        # La racha actual del usuario es la más larga de sus hábitos que siguen vivos (terminan hoy o ayer)
+        ayer = dia - datetime.timedelta(days=1)
+        racha = 1 if cumplida_hoy else 0
+        vistos = set()
+        for fila in self.session.execute(
+                "SELECT nombre_habito, fecha_fin, duracion_dias FROM rachas_por_usuario WHERE username = %s", [username]):
+            # Las filas vienen por hábito y de la racha más nueva a la más vieja: solo cuenta la primera de cada hábito
+            if fila.nombre_habito in vistos:
+                continue
+            vistos.add(fila.nombre_habito)
+            if fila.fecha_fin.date() >= ayer:
+                racha = max(racha, fila.duracion_dias)
+        return racha
 
     def actualizar_racha(self, username, nombre_habito, dia, fecha_hora):
         ayer = dia - datetime.timedelta(days=1)
@@ -407,6 +429,59 @@ class ResourcesCassandra:
                 cumplidos.append(reto)
 
         return cumplidos
+
+    # ------------------------
+    # Borrados de la API
+    # ------------------------
+    TABLAS_POR_USUARIO = ['retos_cumplidos_por_usuario', 'entradas_por_usuario_y_habito', 'inscripciones_por_usuario',
+                          'logros_por_usuario', 'rachas_por_usuario', 'entradas_por_usuario_y_fecha', 'progreso_por_reto']
+
+    def borrar_de_ranking(self, username, nombre_reto):
+        # El ranking está particionado por reto: se buscan las filas del usuario y se borran
+        filas = self.session.execute("SELECT fecha_hora_culminacion, username FROM ranking_por_reto WHERE nombre_reto = %s", [nombre_reto])
+        for fila in filas:
+            if fila.username == username:
+                self.session.execute(
+                    "DELETE FROM ranking_por_reto WHERE nombre_reto = %s AND fecha_hora_culminacion = %s AND username = %s",
+                    [nombre_reto, fila.fecha_hora_culminacion, username])
+
+    def borrar_usuario(self, username):
+        for fila in self.session.execute("SELECT nombre_reto FROM retos_cumplidos_por_usuario WHERE username = %s", [username]):
+            self.borrar_de_ranking(username, fila.nombre_reto)
+        # En las demás tablas el usuario es la partición completa
+        for tabla in self.TABLAS_POR_USUARIO:
+            self.session.execute(f"DELETE FROM {tabla} WHERE username = %s", [username])
+
+    def borrar_habito(self, username, nombre_habito):
+        # Aquí el hábito es la primera CK, así que se borra directo
+        self.session.execute("DELETE FROM entradas_por_usuario_y_habito WHERE username = %s AND nombre_habito = %s", [username, nombre_habito])
+        self.session.execute("DELETE FROM rachas_por_usuario WHERE username = %s AND nombre_habito = %s", [username, nombre_habito])
+
+        # Aquí no es la primera CK: se buscan las filas del hábito y se borran una por una
+        for fila in self.session.execute("SELECT fecha, hora, nombre_habito FROM entradas_por_usuario_y_fecha WHERE username = %s", [username]):
+            if fila.nombre_habito == nombre_habito:
+                self.session.execute(
+                    "DELETE FROM entradas_por_usuario_y_fecha WHERE username = %s AND fecha = %s AND hora = %s AND nombre_habito = %s",
+                    [username, fila.fecha, fila.hora, nombre_habito])
+        for fila in self.session.execute("SELECT fecha_hora, titulo, nombre_habito FROM logros_por_usuario WHERE username = %s", [username]):
+            if fila.nombre_habito == nombre_habito:
+                self.session.execute(
+                    "DELETE FROM logros_por_usuario WHERE username = %s AND fecha_hora = %s AND titulo = %s",
+                    [username, fila.fecha_hora, fila.titulo])
+
+    def salir_de_reto(self, username, nombre_reto):
+        self.session.execute("DELETE FROM progreso_por_reto WHERE username = %s AND nombre_reto = %s", [username, nombre_reto])
+        for fila in self.session.execute("SELECT fecha_inscripcion, nombre_reto FROM inscripciones_por_usuario WHERE username = %s", [username]):
+            if fila.nombre_reto == nombre_reto:
+                self.session.execute(
+                    "DELETE FROM inscripciones_por_usuario WHERE username = %s AND fecha_inscripcion = %s AND nombre_reto = %s",
+                    [username, fila.fecha_inscripcion, nombre_reto])
+        for fila in self.session.execute("SELECT fecha_fin, nombre_reto FROM retos_cumplidos_por_usuario WHERE username = %s", [username]):
+            if fila.nombre_reto == nombre_reto:
+                self.session.execute(
+                    "DELETE FROM retos_cumplidos_por_usuario WHERE username = %s AND fecha_fin = %s AND nombre_reto = %s",
+                    [username, fila.fecha_fin, nombre_reto])
+        self.borrar_de_ranking(username, nombre_reto)
 
     def create_keyspace(self, keyspace, replication_factor):
         self.session.execute(self.CREATE_KEYSPACE.format(keyspace, replication_factor))
