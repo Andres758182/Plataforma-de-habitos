@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estadísticas · tiny wins daily</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="styles/estilos.css">
+</head>
+<body>
+  <aside class="barra-lateral" id="barra-lateral"></aside>
+
+  <main class="contenido">
+    <header class="encabezado">
+      <h1>Estadísticas</h1>
+      <p>Tu actividad por mes y por categoría</p>
+    </header>
+
+    <section class="tarjeta">
+      <div class="tarjeta-cabecera">
+        <div>
+          <span class="etiqueta mongodb">MongoDB · R1</span>
+          <h2>Resumen del mes</h2>
+          <p>Racha, hábitos y retos empezados y cumplidos, y actividades del mes</p>
+        </div>
+        <input type="month" class="selector fecha" id="mes" aria-label="Mes">
+      </div>
+      <div id="resumen"></div>
+    </section>
+
+    <div class="fila fila-stats">
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <span class="etiqueta mongodb">MongoDB · R5</span>
+            <h2>Comparativa por categoría</h2>
+            <p>Este mes contra el mes pasado</p>
+          </div>
+          <select class="selector" id="categoria-comparativa" aria-label="Categoría"></select>
+        </div>
+        <div id="comparativa"></div>
+      </section>
+
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <span class="etiqueta mongodb">MongoDB · R3</span>
+            <h2>Categorías con más hábitos</h2>
+            <p>Cuántos de tus hábitos hay en cada una</p>
+          </div>
+        </div>
+        <div id="categorias"></div>
+      </section>
+
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <span class="etiqueta mongodb">MongoDB · R2</span>
+            <h2>Hábitos populares</h2>
+            <p>Del mes pasado, de todos los usuarios</p>
+          </div>
+          <select class="selector" id="categoria-populares" aria-label="Categoría"></select>
+        </div>
+        <div id="populares"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/comun.js"></script>
+  <script src="js/estadisticas.js"></script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Retos · tiny wins daily</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="styles/estilos.css">
+</head>
+<body>
+  <aside class="barra-lateral" id="barra-lateral"></aside>
+
+  <main class="contenido">
+    <header class="encabezado">
+      <h1>Retos</h1>
+      <p>Explora retos por categoría, por tu ciudad y por tus hábitos</p>
+    </header>
+
+    <div class="fila fila-lateral">
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <span class="etiqueta mongodb">MongoDB · R7</span>
+            <h2>Retos con mayor tasa de cumplimiento</h2>
+            <p>Top 5 de la categoría: usuarios que lo cumplieron entre inscritos</p>
+          </div>
+          <select class="selector" id="categoria-tasa" aria-label="Categoría"></select>
+        </div>
+        <div id="tasa"></div>
+      </section>
+
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <span class="etiqueta cassandra">Cassandra · R1</span>
+            <h2>Retos cumplidos en el año</h2>
+            <p id="cumplidos-sub">Retos que terminaste</p>
+          </div>
+          <select class="selector" id="anio" aria-label="Año"></select>
+        </div>
+        <div id="cumplidos"></div>
+      </section>
+    </div>
+
+    <div class="fila fila-lateral">
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <span class="etiqueta dgraph">Dgraph · R5</span>
+            <h2>Relacionados con tu último hábito</h2>
+            <p>Retos de la misma categoría que el último hábito que empezaste</p>
+          </div>
+        </div>
+        <div id="relacionados"></div>
+      </section>
+
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <span class="etiqueta dgraph">Dgraph · R7</span>
+            <h2>Retos de tu ciudad</h2>
+            <p id="ciudad-sub">Retos de la categoría con inscritos de tu ciudad</p>
+          </div>
+          <select class="selector" id="categoria-ciudad" aria-label="Categoría"></select>
+        </div>
+        <div id="retos-ciudad"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/comun.js"></script>
+  <script src="js/retos.js"></script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Amigos · tiny wins daily</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="styles/estilos.css">
+</head>
+<body>
+  <aside class="barra-lateral" id="barra-lateral"></aside>
+
+  <main class="contenido">
+    <header class="encabezado">
+      <h1>Amigos</h1>
+      <p>Qué hacen tus amigos y a quién podrías conocer</p>
+    </header>
+
+    <div class="fila fila-lateral">
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <span class="etiqueta dgraph">Dgraph · R1</span>
+            <h2>Retos de tus amigos</h2>
+            <p>Retos en los que están tus amigos, de tu categoría principal</p>
+          </div>
+        </div>
+        <div id="retos-amigos"></div>
+      </section>
+
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <span class="etiqueta dgraph">Dgraph · R2</span>
+            <h2>Amigos con un hábito</h2>
+            <p>Amigos que tienen el hábito elegido</p>
+          </div>
+          <select class="selector" id="habito" aria-label="Hábito"></select>
+        </div>
+        <div id="amigos-habito"></div>
+      </section>
+    </div>
+
+    <div class="fila fila-3">
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <span class="etiqueta dgraph">Dgraph · R3</span>
+            <h2>Logros de tus amigos</h2>
+            <p>Ganados en los hábitos de tus amigos</p>
+          </div>
+        </div>
+        <div id="logros-amigos"></div>
+      </section>
+
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <span class="etiqueta dgraph">Dgraph · R4</span>
+            <h2>Personas afines</h2>
+            <p>Usuarios con hábitos en tu categoría principal</p>
+          </div>
+        </div>
+        <div id="afines"></div>
+      </section>
+
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <span class="etiqueta dgraph">Dgraph · R8</span>
+            <h2>Amigos de amigos en tus retos</h2>
+            <p>Con retos activos en común</p>
+          </div>
+        </div>
+        <div id="amigos-de-amigos"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/comun.js"></script>
+  <script src="js/amigos.js"></script>
+</body>
+</html>

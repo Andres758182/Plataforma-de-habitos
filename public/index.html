@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inicio · tiny wins daily</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="styles/estilos.css">
+</head>
+<body>
+  <aside class="barra-lateral" id="barra-lateral"></aside>
+
+  <main class="contenido">
+    <header class="encabezado">
+      <h1 id="saludo">Hola</h1>
+      <p id="subtitulo">Así van tus hábitos y retos</p>
+    </header>
+
+    <div class="fila fila-lateral">
+      <div class="columna">
+        <section class="tarjeta">
+          <div class="tarjeta-cabecera">
+            <div>
+              <span class="etiqueta cassandra">Cassandra · R6</span>
+              <h2>Entradas del día</h2>
+              <p>Todo lo que registraste en la fecha elegida</p>
+            </div>
+            <input type="date" class="selector fecha" id="fecha" aria-label="Fecha">
+          </div>
+          <div id="entradas-dia"></div>
+        </section>
+
+        <section class="tarjeta">
+          <div class="tarjeta-cabecera">
+            <div>
+              <span class="etiqueta mongodb">MongoDB · R6</span>
+              <h2>Hábitos con menor actividad</h2>
+              <p>Tus 3 hábitos con menos entradas en el último mes</p>
+            </div>
+          </div>
+          <div id="menor-actividad"></div>
+        </section>
+      </div>
+
+      <div class="columna">
+        <section class="tarjeta">
+          <div class="tarjeta-cabecera">
+            <div>
+              <span class="etiqueta cassandra">Cassandra · R4</span>
+              <h2>Logros del último mes</h2>
+              <p id="logros-sub">Los que ganaste en los últimos 30 días</p>
+            </div>
+          </div>
+          <div id="logros"></div>
+        </section>
+
+        <section class="tarjeta">
+          <div class="tarjeta-cabecera">
+            <div>
+              <span class="etiqueta cassandra">Cassandra · R3</span>
+              <h2>Retos inscritos recientemente</h2>
+              <p>Tus últimas 5 inscripciones</p>
+            </div>
+          </div>
+          <div id="inscripciones"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/comun.js"></script>
+  <script src="js/inicio.js"></script>
+</body>
+</html>

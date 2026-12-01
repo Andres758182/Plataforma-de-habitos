@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rankings · tiny wins daily</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="styles/estilos.css">
+</head>
+<body>
+  <aside class="barra-lateral" id="barra-lateral"></aside>
+
+  <main class="contenido">
+    <header class="encabezado">
+      <h1>Rankings y ciudades</h1>
+      <p>Quién lleva la mejor racha y dónde hay más actividad</p>
+    </header>
+
+    <div class="fila fila-lateral">
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <span class="etiqueta mongodb">MongoDB · R4</span>
+            <h2>Top 10 rachas por ciudad</h2>
+            <p>Usuarios de la ciudad elegida con mayor racha</p>
+          </div>
+          <select class="selector" id="ciudad" aria-label="Ciudad"></select>
+        </div>
+        <div id="top-rachas"></div>
+      </section>
+
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <span class="etiqueta mongodb">MongoDB · R8</span>
+            <h2>Ciudades más activas</h2>
+            <p>Actividad registrada el mes pasado</p>
+          </div>
+        </div>
+        <div id="ciudades"></div>
+      </section>
+    </div>
+
+    <section class="tarjeta">
+      <div class="tarjeta-cabecera">
+        <div>
+          <span class="etiqueta dgraph">Dgraph · R6</span>
+          <h2>Personas de tu ciudad</h2>
+          <p id="ciudad-sub">Usuarios que también viven en tu ciudad</p>
+        </div>
+      </div>
+      <div id="misma-ciudad"></div>
+    </section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/comun.js"></script>
+  <script src="js/rankings.js"></script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detalle de reto · tiny wins daily</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="styles/estilos.css">
+</head>
+<body>
+  <aside class="barra-lateral" id="barra-lateral"></aside>
+
+  <main class="contenido">
+    <header class="encabezado">
+      <a class="volver" id="volver" href="retos.html">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Retos
+      </a>
+      <h1 id="titulo-reto">Reto</h1>
+      <p id="descripcion-reto"></p>
+    </header>
+
+    <div class="fila fila-lateral">
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <span class="etiqueta cassandra">Cassandra · R7</span>
+            <h2>Tu progreso en el reto</h2>
+            <p>Avance acumulado de lo que registras desde que te inscribiste</p>
+          </div>
+        </div>
+        <div class="columna" id="progreso"></div>
+      </section>
+
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <span class="etiqueta cassandra">Cassandra · R8</span>
+            <h2>Primeros en cumplir</h2>
+            <p>Los 5 que terminaron primero</p>
+          </div>
+        </div>
+        <div id="ranking"></div>
+        <p class="nota" id="ranking-nota"></p>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/comun.js"></script>
+  <script src="js/reto.js"></script>
+</body>
+</html>

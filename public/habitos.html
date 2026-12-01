@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hábitos · tiny wins daily</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="styles/estilos.css">
+</head>
+<body>
+  <aside class="barra-lateral" id="barra-lateral"></aside>
+
+  <main class="contenido">
+    <header class="encabezado">
+      <h1>Hábitos</h1>
+      <p>Elige uno de tus hábitos para ver su historial</p>
+    </header>
+
+    <div class="fila fila-habitos">
+      <section class="tarjeta">
+        <div class="tarjeta-cabecera">
+          <div>
+            <h2>Tus hábitos</h2>
+            <p id="total-habitos">Elige uno para ver su historial</p>
+          </div>
+        </div>
+        <div class="lista-habitos" id="lista-habitos"></div>
+      </section>
+
+      <div class="columna">
+        <section class="tarjeta">
+          <div class="tarjeta-cabecera">
+            <div>
+              <span class="etiqueta cassandra">Cassandra · R2</span>
+              <h2>Entradas del último mes</h2>
+              <p id="entradas-sub">Cada entrada suma a la cantidad del día</p>
+            </div>
+          </div>
+          <div class="columna" id="entradas-mes"></div>
+        </section>
+
+        <section class="tarjeta">
+          <div class="tarjeta-cabecera">
+            <div>
+              <span class="etiqueta cassandra">Cassandra · R5</span>
+              <h2>Rachas pasadas</h2>
+              <p id="rachas-sub">Días seguidos cumpliendo la meta</p>
+            </div>
+          </div>
+          <div id="rachas"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/comun.js"></script>
+  <script src="js/habitos.js"></script>
+</body>
+</html>

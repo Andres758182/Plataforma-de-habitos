@@ -47,3 +47,14 @@ de un usuario con su categoría y meta) y `GET /catalogs/challenges?title=Corre 
 
 La URL base se puede cambiar con la variable de entorno `API_BASE_URL`
 (predeterminada: `http://localhost:8000`).
+
+## Interfaz web
+Está en la carpeta `public` (HTML, CSS y JavaScript, sin frameworks). Con la API corriendo,
+abre `public/index.html` en el navegador, o sírvela desde otra terminal:
+
+```powershell
+cd public
+py -3.10 -m http.server 5500
+```
+
+y entra a `http://localhost:5500`. La app solo consulta: "Ver como" cambia de quién se ven los datos.
