@@ -175,8 +175,7 @@ class ResourcesDgraph:
 
         top_cats = cat_data.get("top_category", [])
         if not top_cats or top_cats[0].get("cat_count", 0) == 0:
-            print(json.dumps([], indent=2, ensure_ascii=False))
-            return
+            return []
 
         top_category = top_cats[0]["category_name"]
 
@@ -219,7 +218,7 @@ class ResourcesDgraph:
                         seen.add(key)
                         challenges.append(item)
 
-        print(json.dumps(challenges, indent=2, ensure_ascii=False))
+        return challenges
 
     async def habits_friends(self, username, habit_name):
         query = """
@@ -245,7 +244,7 @@ class ResourcesDgraph:
                     "habito": habit_name,
                 })
 
-        print(json.dumps(friends, indent=2, ensure_ascii=False))
+        return friends
 
     async def achivement_friends(self, username):
         query = """
@@ -285,7 +284,7 @@ class ResourcesDgraph:
                         "logros": logros,
                     })
 
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return result
 
     async def users_recom_category(self, username):
         top_cat_query = """
@@ -312,8 +311,7 @@ class ResourcesDgraph:
 
         top_cats = cat_data.get("top_category", [])
         if not top_cats or top_cats[0].get("cat_count", 0) == 0:
-            print(json.dumps([], indent=2, ensure_ascii=False))
-            return
+            return []
 
         top_category = top_cats[0]["category_name"]
 
@@ -345,7 +343,7 @@ class ResourcesDgraph:
             })
 
         users.sort(key=lambda x: x["coincidencias"], reverse=True)
-        print(json.dumps(users, indent=2, ensure_ascii=False))
+        return users
 
     async def challenge_habit_category(self, username):
         last_habit_query = """
@@ -384,7 +382,7 @@ class ResourcesDgraph:
                 seen.add(key)
                 challenges.append(item)
 
-        print(json.dumps(challenges, indent=2, ensure_ascii=False))
+        return challenges
 
     async def users_city(self, username):
         query = """
@@ -424,7 +422,7 @@ class ResourcesDgraph:
             for u in data.get("users", [])
         ]
 
-        print(json.dumps(users, indent=2, ensure_ascii=False))
+        return users
 
     async def challenge_city_recom(self, username, category_name):
         query = """
@@ -470,7 +468,7 @@ class ResourcesDgraph:
             for ch in data.get("challenges", [])
         ]
 
-        print(json.dumps(challenges, indent=2, ensure_ascii=False))
+        return challenges
 
     async def friends_challenge(self, username):
         query = """
@@ -503,5 +501,5 @@ class ResourcesDgraph:
             for f in data.get("fof", [])
         ]
 
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return result
 

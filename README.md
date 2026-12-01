@@ -29,9 +29,17 @@ py -3.10 main.py
 
 
 ## API
-Corre en `http://localhost:8000`. Las rutas están en `app.py`:
-- `/users`, `/habits`, `/challenges`: GET, POST, PATCH y DELETE
-- `/categories` y `/cities`: GET
-- `/users/{id}/friends` y `/users/{id}/challenges/{reto_id}`: amigos y salir de un reto
-- `/updates`: POST para registrar entradas e inscripciones
-- `/mongo/...` y `/cassandra/...`: las consultas de cada base
+Inicia la API desde otra terminal, después de levantar los contenedores:
+
+```powershell
+cd src
+py -3.10 -m uvicorn app:app --reload
+```
+
+El menú usa esta API para consultar las bases de datos. Cada consulta se envía
+como `POST /queries/{nombre_consulta}` con sus parámetros en un objeto JSON.
+Los catálogos que alimentan los submenús se obtienen mediante
+`GET /catalogs/{users|habits|challenges|categories|cities}`.
+
+La URL base se puede cambiar con la variable de entorno `API_BASE_URL`
+(predeterminada: `http://localhost:8000`).
