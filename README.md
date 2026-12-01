@@ -33,13 +33,17 @@ Inicia la API desde otra terminal, después de levantar los contenedores:
 
 ```powershell
 cd src
-py -3.10 -m uvicorn app:app --reload
+py -3.10 -m uvicorn app:app --reload o python -m uvicorn app:app --reload
 ```
 
 El menú usa esta API para consultar las bases de datos. Cada consulta se envía
 como `POST /queries/{nombre_consulta}` con sus parámetros en un objeto JSON.
 Los catálogos que alimentan los submenús se obtienen mediante
 `GET /catalogs/{users|habits|challenges|categories|cities}`.
+
+Para la interfaz web también están `GET /catalogs/habits?user_id=u1` (los hábitos
+de un usuario con su categoría y meta) y `GET /catalogs/challenges?title=Corre 5k`
+(los datos de un reto). La API tiene CORS activado para poder llamarla desde el navegador.
 
 La URL base se puede cambiar con la variable de entorno `API_BASE_URL`
 (predeterminada: `http://localhost:8000`).
