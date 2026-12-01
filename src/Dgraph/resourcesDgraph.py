@@ -1,6 +1,3 @@
-import asyncio
-import os
-
 import pydgraph
 import csv
 import json
@@ -20,7 +17,6 @@ class ResourcesDgraph:
     habit_name: string @index(hash) .
     creation_date: string .
     type: string .
-    goal: string .
     category_name: string .
     challenge_name: string @index(hash) .
     goal: int .
@@ -28,7 +24,6 @@ class ResourcesDgraph:
     duration: int .
     cuantity: int .
     title: string .
-    description: string .
 
     HAS_HABIT: [uid] @reverse .
     PARTICIPATES_IN: [uid] @reverse .
@@ -111,18 +106,45 @@ class ResourcesDgraph:
         finally:
             txn.discard()
 
-    async def create_edges(self, csvtxt, node1_uids, node2_uids, col1_name, col2_name, relation):
+    async def create_edges(
+        self,
+        csvtxt,
+        node1_uids,
+        node2_uids,
+        col1_name,
+        col2_name,
+        relation,
+        filter_column=None,
+        filter_value=None,
+        edge_limit=None,
+    ):
         txn = self.client.txn()
         try:
-            with open(csvtxt) as f:
+            edge_count = 0
+            with open(csvtxt, encoding="utf-8-sig", newline="") as f:
                 reader = csv.DictReader(f)
                 for row in reader:
-                    txn.mutate(set_obj={
-                        "uid": node1_uids[row[col1_name]],
-                        relation: {
-                            "uid": node2_uids[row[col2_name]]
-                        }
-                    })
+                    if filter_column is not None and row.get(filter_column) != filter_value:
+                        continue
+
+                    source_id = row[col1_name]
+                    if source_id not in node1_uids:
+                        raise ValueError(f"No existe {col1_name}={source_id!r} en el mapa de nodos")
+
+                    for target_id in filter(None, (row[col2_name] or "").split(";")):
+                        if target_id not in node2_uids:
+                            raise ValueError(f"No existe {col2_name}={target_id!r} en el mapa de nodos")
+                        txn.mutate(set_obj={
+                            "uid": node1_uids[source_id],
+                            relation: {
+                                "uid": node2_uids[target_id]
+                            }
+                        })
+                        edge_count += 1
+                        if edge_limit is not None and edge_count >= edge_limit:
+                            break
+                    if edge_limit is not None and edge_count >= edge_limit:
+                        break
 
             txn.commit()
         finally:
@@ -137,9 +159,13 @@ class ResourcesDgraph:
             }
           }
 
-          top_category(func: type(Category), orderdesc: val(cat_count), first: 1) @cascade {
-            category_name
+          categories as var(func: type(Category)) {
             cat_count as count(~PERTAIN @filter(uid(user_ch_uid)))
+          }
+
+          top_category(func: uid(categories), orderdesc: val(cat_count), first: 1) {
+            category_name
+            cat_count: val(cat_count)
           }
         }
         """
@@ -270,9 +296,13 @@ class ResourcesDgraph:
             }
           }
 
-          top_category(func: type(Category), orderdesc: val(cat_count), first: 1) @cascade {
-            category_name
+          categories as var(func: type(Category)) {
             cat_count as count(~BELONG @filter(uid(user_h_uid)))
+          }
+
+          top_category(func: uid(categories), orderdesc: val(cat_count), first: 1) {
+            category_name
+            cat_count: val(cat_count)
           }
         }
         """
@@ -294,9 +324,9 @@ class ResourcesDgraph:
             HAS_HABIT @cascade {
               BELONG @filter(eq(category_name, $category)) {
                 coincidencias as count(category_name)
+                coincidencias: val(coincidencias)
               }
             }
-            total_coincidencias as sum(val(coincidencias))
           }
         }
         """
@@ -359,13 +389,20 @@ class ResourcesDgraph:
     async def users_city(self, username):
         query = """
         query users_in_same_city($username: string) {
-          ref_user as var(func: eq(username, $username)) {
+          var(func: eq(username, $username)) {
+            ref_user as uid
             LIVE_IN {
               city_uid as uid
             }
           }
 
-          users(func: type(Users)) @filter(not(eq(username, $username))) @cascade {
+          city_users as var(func: type(Users)) @cascade {
+            LIVE_IN @filter(uid(city_uid)) {
+              uid
+            }
+          }
+
+          users(func: uid(city_users)) @filter(not(uid(ref_user))) {
             username
             age
             gender
@@ -392,7 +429,7 @@ class ResourcesDgraph:
     async def challenge_city_recom(self, username, category_name):
         query = """
         query challenges_by_city_and_category($username: string, $category_name: string) {
-          ref_user as var(func: eq(username, $username)) {
+          var(func: eq(username, $username)) {
             LIVE_IN {
               city_uid as uid
             }
@@ -438,21 +475,17 @@ class ResourcesDgraph:
     async def friends_challenge(self, username):
         query = """
         query friends_of_friends_common_challenges($username: string) {
-          user(func: eq(username, $username)) {
-            uid
-            my_challenges as PARTICIPATES_IN {
-              uid
-            }
-            direct_friends as FRIENDS_WITH {
-              uid
-            }
+          user as var(func: eq(username, $username)) {
+            my_challenges as PARTICIPATES_IN
+            direct_friends as FRIENDS_WITH
           }
 
-          fof(func: type(Users)) @filter(not(uid(user)) AND not(uid(direct_friends))) @cascade {
+          var(func: uid(direct_friends)) {
+            second_level as FRIENDS_WITH
+          }
+
+          fof(func: type(Users)) @filter(uid(second_level) AND not(uid(user)) AND not(uid(direct_friends))) @cascade {
             username
-            ~FRIENDS_WITH @filter(uid(direct_friends)) {
-              uid
-            }
             PARTICIPATES_IN @filter(uid(my_challenges)) {
               challenge_name
             }
@@ -472,94 +505,3 @@ class ResourcesDgraph:
 
         print(json.dumps(result, indent=2, ensure_ascii=False))
 
-
-async def menu_dgraph(resources):
-    while True:
-        print(
-            "\n--- Menú de pruebas Dgraph ---\n"
-            "1. Crear/actualizar esquema\n"
-            "2. Eliminar todos los datos y esquema\n"
-            "3. Convertir ubicación (longitud,latitud)\n"
-            "4. Cargar nodo desde JSON\n"
-            "5. Crear relaciones desde CSV\n"
-            "6. Retos de amigos en la categoría principal\n"
-            "7. Amigos que tienen un hábito\n"
-            "8. Logros de los hábitos de amigos\n"
-            "9. Usuarios recomendados por categoría\n"
-            "10. Retos de la categoría del último hábito\n"
-            "11. Usuarios de la misma ciudad\n"
-            "12. Retos de una categoría en la ciudad\n"
-            "13. Retos en común de amigos de amigos\n"
-            "0. Salir"
-        )
-        option = input("Selecciona una opción: ").strip()
-        if option == "0":
-            return
-        if option == "1":
-            await resources.create_schema(resources.schema)
-            print("Esquema aplicado.")
-        elif option == "2":
-            confirmation = input(
-                "Esto eliminará TODOS los datos y el esquema. Escribe 'ELIMINAR' para confirmar: "
-            ).strip()
-            if confirmation == "ELIMINAR":
-                await resources.drop_all()
-                print("Datos y esquema eliminados.")
-            else:
-                print("Operación cancelada.")
-        elif option == "3":
-            location = input("Ubicación (longitud,latitud): ").strip()
-            result = await resources.parse_location(location)
-            print(json.dumps(result, indent=2, ensure_ascii=False))
-        elif option == "4":
-            node = json.loads(input("Nodo JSON: ").strip())
-            result = await resources.load_node(node)
-            print(json.dumps(result, indent=2, ensure_ascii=False))
-        elif option == "5":
-            csv_path = input("Ruta del archivo CSV: ").strip()
-            node1_uids = json.loads(input("Mapa de UID del primer nodo (JSON): ").strip())
-            node2_uids = json.loads(input("Mapa de UID del segundo nodo (JSON): ").strip())
-            col1_name = input("Nombre de columna 1: ").strip()
-            col2_name = input("Nombre de columna 2: ").strip()
-            relation = input("Nombre de la relación: ").strip()
-            await resources.create_edges(
-                csv_path, node1_uids, node2_uids, col1_name, col2_name, relation
-            )
-            print("Relaciones creadas.")
-        elif option in {"6", "7", "8", "9", "10", "11", "12", "13"}:
-            username = input("Usuario: ").strip()
-            if option == "6":
-                await resources.challenge_friends_recom(username)
-            elif option == "7":
-                habit_name = input("Nombre del hábito: ").strip()
-                await resources.habits_friends(username, habit_name)
-            elif option == "8":
-                await resources.achivement_friends(username)
-            elif option == "9":
-                await resources.users_recom_category(username)
-            elif option == "10":
-                await resources.challenge_habit_category(username)
-            elif option == "11":
-                await resources.users_city(username)
-            elif option == "12":
-                category_name = input("Nombre de la categoría: ").strip()
-                await resources.challenge_city_recom(username, category_name)
-            else:
-                await resources.friends_challenge(username)
-        else:
-            print("Opción no válida.")
-
-
-def main():
-    client_stub = pydgraph.DgraphClientStub(
-        os.getenv("DGRAPH_ADDRESS", "localhost:9080")
-    )
-    try:
-        client = pydgraph.DgraphClient(client_stub)
-        asyncio.run(menu_dgraph(ResourcesDgraph(client, client_stub)))
-    finally:
-        client_stub.close()
-
-
-if __name__ == "__main__":
-    main()

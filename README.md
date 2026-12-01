@@ -10,15 +10,23 @@ Plataforma para registrar hábitos y dar seguimiento al bienestar de los usuario
 ## Flujo de trabajo
 Todo se corre desde la carpeta `src`, con el venv activado y después de `pip install -r requirements.txt`.
 
-1. Levantar los contenedores de MongoDB, Cassandra y Dgraph.
-2. Correr `python connect.py` para probar las conexiones.
-3. Levantar la API con `uvicorn app:app` y dejarla corriendo.
-4. En otra terminal, correr `python populate.py` para insertar los datos de los CSV (con las bases vacías).
-5. Correr `python main.py` para ver el menú y elegir una consulta.
+# Install and activate virtual env (Windows)
+py -3.10 -m pip install virtualenv
+py -3.10 -m venv ./venv
+.\venv\Scripts\Activate.ps1
 
-Para volver a cargar los datos, primero se vacían las bases:
-- MongoDB: `docker exec -it <contenedor> mongosh habitos --eval "db.dropDatabase()"`
-- Cassandra: `DROP KEYSPACE habitos;` en cqlsh
+# Install project python requirements
+py -3.10 -m pip install -r requirements.txt
+
+### Contenedore
+docker run --name cassandradb -p 9042:9042 -d cassandra
+docker run --name dgraph -d -p 8080:8080 -p 9080:9080 dgraph/standalone
+docker run --name mongodb -d -p 27017:27017 mongo
+
+### Comandos
+cd src
+py -3.10 main.py
+
 
 ## API
 Corre en `http://localhost:8000`. Las rutas están en `app.py`:
